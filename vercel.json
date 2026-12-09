@@ -10,18 +10,5 @@
       ]
     }
   ],
-  "trailingSlash": false,
-  "redirects": [
-    {
-      "source": "/:path*",
-      "has": [
-        {
-          "type": "host",
-          "value": "www.inovative-hub.com"
-        }
-      ],
-      "destination": "https://inovative-hub.com/:path*",
-      "permanent": true
-    }
-  ]
+  "trailingSlash": false
 }
