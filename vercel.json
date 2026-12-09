@@ -13,7 +13,13 @@
   "trailingSlash": false,
   "redirects": [
     {
-      "source": "https://www.inovative-hub.com/:path*",
+      "source": "/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "www.inovative-hub.com"
+        }
+      ],
       "destination": "https://inovative-hub.com/:path*",
       "permanent": true
     }
