@@ -60,7 +60,7 @@ const Footer = () => {
     { name: 'Instagram', icon: Instagram, url: 'https://www.instagram.com/jginnovativehub' },
     { name: 'Facebook', icon: Facebook, url: 'https://www.facebook.com/share/18CKz7ZSqC/' },
     { name: 'LinkedIn', icon: Linkedin, url: 'https://www.linkedin.com/company/jg-innovative-hub-pvt-ltd/' },
-    { name: 'YouTube', icon: Youtube, url: '#' },
+    { name: 'YouTube', icon: Youtube, url: 'https://www.youtube.com/@Inovative_hub' },
     { name: 'WhatsApp', icon: MessageCircle, url: 'https://whatsapp.com/channel/0029Vb8GAtt1NCrPKRvlKr2p' },
   ];
 
