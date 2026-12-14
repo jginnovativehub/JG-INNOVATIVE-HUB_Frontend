@@ -16,6 +16,20 @@ interface ApiResponse<T = unknown> {
   message: string;
 }
 
+export class ApiError extends Error {
+  status?: number;
+  code?: string;
+  data?: unknown;
+
+  constructor(message: string, options?: { status?: number; code?: string; data?: unknown }) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = options?.status;
+    this.code = options?.code;
+    this.data = options?.data;
+  }
+}
+
 // Helper to get auth token
 const getAuthToken = (): string | null => {
   return localStorage.getItem('authToken') || localStorage.getItem('adminToken');
@@ -24,6 +38,32 @@ const getAuthToken = (): string | null => {
 // Helper to set auth token
 export const setAuthToken = (token: string): void => {
   localStorage.setItem('authToken', token);
+};
+
+export const HAS_ACCOUNT_STORAGE_KEY = 'ih_has_account';
+
+export const markKnownAccount = (): void => {
+  try {
+    localStorage.setItem(HAS_ACCOUNT_STORAGE_KEY, 'true');
+  } catch {
+    // Ignore storage errors in restricted environments
+  }
+};
+
+export const clearKnownAccount = (): void => {
+  try {
+    localStorage.removeItem(HAS_ACCOUNT_STORAGE_KEY);
+  } catch {
+    // Ignore storage errors in restricted environments
+  }
+};
+
+export const hasKnownAccount = (): boolean => {
+  try {
+    return localStorage.getItem(HAS_ACCOUNT_STORAGE_KEY) === 'true';
+  } catch {
+    return false;
+  }
 };
 
 // Helper to remove auth token
@@ -51,7 +91,11 @@ export const fetchWithAuth = async <T>(
 
   if (!response.ok) {
     const error = await response.json().catch(() => ({ message: 'Network error' }));
-    throw new Error(error.message || 'Request failed');
+    throw new ApiError(error.message || 'Request failed', {
+      status: response.status,
+      code: typeof error.code === 'string' ? error.code : undefined,
+      data: error.data,
+    });
   }
 
   return response.json();
@@ -80,7 +124,12 @@ export const authApi = {
     });
   },
 
-  googleLogin: async (data: { tokenId: string }) => {
+  googleLogin: async (data: {
+    tokenId: string;
+    mode?: 'signin' | 'signup';
+    consentToTerms?: boolean;
+    marketingConsent?: boolean;
+  }) => {
     return fetchWithAuth<{ token: string; user: User }>('/api/auth/google-login', {
       method: 'POST',
       body: JSON.stringify(data),

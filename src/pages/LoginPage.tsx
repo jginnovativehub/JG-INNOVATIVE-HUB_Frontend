@@ -9,7 +9,7 @@ import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
 import { useToast } from '@/hooks/use-toast';
 import LogoMark from '@/components/LogoMark';
-import { authApi } from '@/services/api';
+import { ApiError, authApi, clearKnownAccount, hasKnownAccount } from '@/services/api';
 import { normalizeIndianMobile10, isValidIndianMobile10 } from '@/utils/phone';
 
 declare global {
@@ -68,7 +68,14 @@ const LoginPage: React.FC = () => {
   const { login, register, googleLogin, isAuthenticated, isLoading: authLoading } = useAuth();
   const { toast } = useToast();
   
-  const [isLogin, setIsLogin] = useState(true);
+  const getInitialIsLogin = (): boolean => {
+    const modeParam = searchParams.get('mode');
+    if (modeParam === 'signup') return false;
+    if (modeParam === 'signin') return true;
+    return hasKnownAccount();
+  };
+
+  const [isLogin, setIsLogin] = useState<boolean>(getInitialIsLogin);
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [showResendVerify, setShowResendVerify] = useState(false);
@@ -76,7 +83,11 @@ const LoginPage: React.FC = () => {
   const [consentAccepted, setConsentAccepted] = useState(false);
   const [marketingConsent, setMarketingConsent] = useState(false);
   const googleButtonRef = useRef<HTMLDivElement | null>(null);
-  const googleRenderedRef = useRef(false);
+  const googleInitializedRef = useRef(false);
+  const authFlowRef = useRef({ isLogin, consentAccepted, marketingConsent });
+  authFlowRef.current = { isLogin, consentAccepted, marketingConsent };
+  const redirectPathRef = useRef(getRedirectPath(searchParams));
+  redirectPathRef.current = getRedirectPath(searchParams);
   
   const [formData, setFormData] = useState({
     name: '',
@@ -142,6 +153,37 @@ const LoginPage: React.FC = () => {
         setShowResendVerify(false);
       }
     } catch (error) {
+      if (
+        isLogin &&
+        error instanceof ApiError &&
+        (error.code === 'ACCOUNT_NOT_FOUND' || error.status === 404)
+      ) {
+        clearKnownAccount();
+        setIsLogin(false);
+        setShowResendVerify(false);
+        setFormData((prev) => ({ ...prev, password: '' }));
+        toast({
+          title: 'Sign up first',
+          description: 'No account found with this email. Please create an account first.',
+          variant: 'destructive',
+        });
+        return;
+      }
+
+      if (
+        isLogin &&
+        error instanceof ApiError &&
+        error.code === 'EMAIL_NOT_VERIFIED'
+      ) {
+        setShowResendVerify(true);
+        toast({
+          title: 'Email verification pending',
+          description: error.message,
+          variant: 'destructive',
+        });
+        return;
+      }
+
       let message = 'Something went wrong';
       const errMsg = error instanceof Error ? error.message : '';
       if (errMsg.includes('Invalid credentials') || errMsg.includes('Invalid login')) {
@@ -150,7 +192,7 @@ const LoginPage: React.FC = () => {
         message = errMsg;
         setShowResendVerify(true);
       } else if (errMsg.includes('already exists') || errMsg.includes('already registered')) {
-        message = 'An account with this email already exists';
+        message = 'An account with this email already exists. Please sign in.';
       } else if (errMsg.includes('Password should be')) {
         message = 'Password should be at least 6 characters';
       } else {
@@ -181,8 +223,7 @@ const LoginPage: React.FC = () => {
   };
 
   useEffect(() => {
-    if (!googleButtonRef.current) return;
-    if (googleRenderedRef.current) return;
+    if (authLoading || !googleButtonRef.current) return;
     const clientId =
       (import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined) ||
       '568634545277-2nbbq573i3elvtod45uo77qvrm0np5p5.apps.googleusercontent.com';
@@ -190,32 +231,84 @@ const LoginPage: React.FC = () => {
     loadGoogleScript()
       .then(() => {
         if (cancelled || !googleButtonRef.current || !window.google?.accounts?.id) return;
-        window.google.accounts.id.initialize({
-          client_id: clientId,
-          callback: async (res) => {
-            setIsLoading(true);
-            try {
-              await googleLogin(res.credential);
-              toast({ title: 'Welcome!', description: 'Signed in with Google successfully.' });
-              navigate(getRedirectPath(searchParams), { replace: true });
-            } catch (error) {
-              toast({
-                title: 'Error',
-                description: error instanceof Error ? error.message : 'Failed to sign in with Google',
-                variant: 'destructive',
-              });
-            } finally {
-              setIsLoading(false);
-            }
-          },
-        });
+        if (!googleInitializedRef.current) {
+          window.google.accounts.id.initialize({
+            client_id: clientId,
+            callback: async (res) => {
+              const {
+                isLogin: currentlyLogin,
+                consentAccepted: hasConsent,
+                marketingConsent: hasMarketing,
+              } = authFlowRef.current;
+
+              if (!currentlyLogin && !hasConsent) {
+                toast({
+                  title: 'Consent required',
+                  description:
+                    'Under the DPDP Act 2023, please accept the Terms and Privacy Policy before signing up with Google.',
+                  variant: 'destructive',
+                });
+                return;
+              }
+
+              setIsLoading(true);
+              try {
+                await googleLogin(res.credential, {
+                  mode: currentlyLogin ? 'signin' : 'signup',
+                  consentToTerms: !currentlyLogin ? hasConsent : undefined,
+                  marketingConsent: !currentlyLogin ? hasMarketing : undefined,
+                });
+                toast({
+                  title: 'Welcome!',
+                  description: currentlyLogin
+                    ? 'Signed in with Google successfully.'
+                    : 'Account created with Google successfully.',
+                });
+                navigate(redirectPathRef.current, { replace: true });
+              } catch (error) {
+                if (
+                  currentlyLogin &&
+                  error instanceof ApiError &&
+                  (error.code === 'ACCOUNT_NOT_FOUND' || error.status === 404)
+                ) {
+                  clearKnownAccount();
+                  const payload = error.data as { email?: string; name?: string } | undefined;
+                  if (payload?.email || payload?.name) {
+                    setFormData((prev) => ({
+                      ...prev,
+                      email: payload.email || prev.email,
+                      name: prev.name || payload.name || '',
+                    }));
+                  }
+                  setIsLogin(false);
+                  toast({
+                    title: 'Sign up first',
+                    description:
+                      'No account found for this Google email. Please accept the terms and sign up first.',
+                    variant: 'destructive',
+                  });
+                  return;
+                }
+
+                toast({
+                  title: 'Error',
+                  description: error instanceof Error ? error.message : 'Failed to sign in with Google',
+                  variant: 'destructive',
+                });
+              } finally {
+                setIsLoading(false);
+              }
+            },
+          });
+          googleInitializedRef.current = true;
+        }
+        googleButtonRef.current.innerHTML = '';
         window.google.accounts.id.renderButton(googleButtonRef.current, {
           theme: 'outline',
           size: 'large',
-          text: 'continue_with',
-          width: 360,
+          text: isLogin ? 'signin_with' : 'signup_with',
+          width: Math.min(360, googleButtonRef.current.clientWidth || 360),
         });
-        googleRenderedRef.current = true;
       })
       .catch(() => {
         toast({
@@ -227,7 +320,7 @@ const LoginPage: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, [googleLogin, navigate, toast, searchParams]);
+  }, [isLogin, authLoading, googleLogin, navigate, toast]);
 
   if (authLoading) {
     return (
@@ -239,7 +332,12 @@ const LoginPage: React.FC = () => {
 
   return (
     <div className="min-h-screen min-h-[100dvh] bg-background flex items-center justify-center p-4 sm:p-6">
-      <SEO title="Login" description="Sign in to your Innovative Hub account." path="/login" noIndex />
+      <SEO
+        title={isLogin ? 'Login' : 'Sign Up'}
+        description={isLogin ? 'Sign in to your Innovative Hub account.' : 'Create your Innovative Hub account.'}
+        path="/login"
+        noIndex
+      />
       <div className="w-full max-w-md">
         {/* Mobile-friendly back + shop escape (browser Back works after replace-safe redirects from Account/Checkout) */}
         <div className="flex items-center justify-between gap-3 mb-4">
@@ -451,7 +549,10 @@ const LoginPage: React.FC = () => {
             {isLogin ? "Don't have an account?" : 'Already have an account?'}
             <button
               type="button"
-              onClick={() => setIsLogin(!isLogin)}
+              onClick={() => {
+                setIsLogin(!isLogin);
+                setShowResendVerify(false);
+              }}
               className="ml-1 text-primary hover:underline font-medium touch-manipulation min-h-[44px] inline-flex items-center"
             >
               {isLogin ? 'Sign up' : 'Sign in'}

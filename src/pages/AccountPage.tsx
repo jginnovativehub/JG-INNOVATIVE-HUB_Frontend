@@ -472,7 +472,7 @@ const AccountPage = () => {
         description: res.message || 'Your account and personal data have been permanently erased.',
       });
       setIsDeleteDialogOpen(false);
-      logout();
+      logout({ clearKnownAccount: true });
       navigate('/');
     } catch (err) {
       toast({

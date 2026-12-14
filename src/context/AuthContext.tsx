@@ -1,6 +1,19 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
-import { authApi, User } from '../services/api';
-import { setAuthToken, removeAuthToken } from '../services/api';
+import {
+  ApiError,
+  authApi,
+  User,
+  setAuthToken,
+  removeAuthToken,
+  markKnownAccount,
+  clearKnownAccount,
+} from '../services/api';
+
+export type GoogleLoginOptions = {
+  mode?: 'signin' | 'signup';
+  consentToTerms?: boolean;
+  marketingConsent?: boolean;
+};
 
 export type RegisterPayload = {
   email: string;
@@ -17,8 +30,8 @@ interface AuthContextType {
   isLoading: boolean;
   login: (email: string, password: string) => Promise<void>;
   register: (payload: RegisterPayload) => Promise<void>;
-  googleLogin: (tokenId?: string) => Promise<void>;
-  logout: () => void;
+  googleLogin: (tokenId?: string, options?: GoogleLoginOptions) => Promise<void>;
+  logout: (options?: { clearKnownAccount?: boolean }) => void;
   refreshUser: () => Promise<void>;
 }
 
@@ -48,9 +61,17 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         if (res.success && res.data) {
           const u = res.data as User;
           setUser({ ...u, _id: (u as User & { id?: string }).id || u._id });
+          markKnownAccount();
         }
-      } catch {
+      } catch (err) {
         removeAuthToken();
+        if (
+          err instanceof ApiError &&
+          err.status === 401 &&
+          err.message.toLowerCase().includes('user not found')
+        ) {
+          clearKnownAccount();
+        }
         setUser(null);
       } finally {
         setIsLoading(false);
@@ -64,6 +85,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     if (res.success && res.data) {
       const d = res.data as { token: string; user: User & { id?: string } };
       if (d.token) setAuthToken(d.token);
+      markKnownAccount();
       setUser({ ...d.user, _id: d.user.id || d.user._id });
     } else {
       throw new Error((res as { message?: string }).message || 'Login failed');
@@ -81,6 +103,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       marketingConsent,
     });
     if (res.success && res.data) {
+      markKnownAccount();
       const d = res.data as { token?: string; user?: User & { id?: string } };
       if (d?.token && d?.user) {
         setAuthToken(d.token);
@@ -92,20 +115,29 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     }
   };
 
-  const googleLogin = async (tokenId?: string) => {
+  const googleLogin = async (tokenId?: string, options?: GoogleLoginOptions) => {
     if (!tokenId) throw new Error('Google Sign-In: Please integrate Google Identity to get token');
-    const res = await authApi.googleLogin({ tokenId });
+    const res = await authApi.googleLogin({
+      tokenId,
+      mode: options?.mode,
+      consentToTerms: options?.consentToTerms,
+      marketingConsent: options?.marketingConsent,
+    });
     if (res.success && res.data) {
       const d = res.data as { token: string; user: User & { id?: string } };
       if (d.token) setAuthToken(d.token);
+      markKnownAccount();
       setUser({ ...d.user, _id: d.user.id || d.user._id });
     } else {
       throw new Error((res as { message?: string }).message || 'Google login failed');
     }
   };
 
-  const logout = () => {
+  const logout = (options?: { clearKnownAccount?: boolean }) => {
     removeAuthToken();
+    if (options?.clearKnownAccount) {
+      clearKnownAccount();
+    }
     setUser(null);
   };
 
@@ -115,9 +147,17 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       if (res.success && res.data) {
         const u = res.data as User;
         setUser({ ...u, _id: (u as User & { id?: string }).id || u._id });
+        markKnownAccount();
       }
-    } catch {
+    } catch (err) {
       removeAuthToken();
+      if (
+        err instanceof ApiError &&
+        err.status === 401 &&
+        err.message.toLowerCase().includes('user not found')
+      ) {
+        clearKnownAccount();
+      }
       setUser(null);
     }
   };
