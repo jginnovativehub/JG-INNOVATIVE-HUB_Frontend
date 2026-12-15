@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams, useNavigate } from 'react-router-dom';
 import SEO from '@/components/SEO';
 import { Button } from '@/components/ui/button';
@@ -17,6 +17,7 @@ const VerifyEmailPage = () => {
 
   const [status, setStatus] = useState<'pending' | 'success' | 'error'>('pending');
   const [message, setMessage] = useState('');
+  const verifiedTokenRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (!token) {
@@ -24,6 +25,11 @@ const VerifyEmailPage = () => {
       setMessage('Invalid verification link. Please use the link from your email.');
       return;
     }
+
+    if (verifiedTokenRef.current === token) {
+      return;
+    }
+    verifiedTokenRef.current = token;
 
     let cancelled = false;
     (async () => {
@@ -36,10 +42,11 @@ const VerifyEmailPage = () => {
             setAuthToken(d.token);
             await refreshUser();
           }
+          if (cancelled) return;
           setStatus('success');
           toast({ title: 'Email verified', description: 'Your account is active. Welcome!' });
-          const path = returnTo.startsWith('/') ? returnTo : `/${returnTo}`;
-          navigate(path);
+          const path = returnTo.startsWith('/') && !returnTo.startsWith('//') ? returnTo : '/';
+          navigate(path, { replace: true });
         } else {
           setStatus('error');
           setMessage((res as { message?: string }).message || 'Verification failed.');
