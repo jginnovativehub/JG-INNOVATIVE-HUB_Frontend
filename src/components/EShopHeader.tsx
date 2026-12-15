@@ -44,7 +44,7 @@ const EShopHeader = ({ searchQuery = '', onSearchChange, hideSearch = false }: E
     <>
       <CategorySidebar isOpen={isSidebarOpen} onClose={() => setIsSidebarOpen(false)} />
       
-      <header className="fixed top-0 left-0 right-0 z-40 bg-background border-b border-border">
+      <header className="sticky top-0 left-0 right-0 z-40 bg-background border-b border-border">
         <div className="container mx-auto px-4">
           {/* Top Bar: left = menu+logo (tight); md+ = grid with search centered in middle column */}
           <div className={`flex items-center justify-between h-16 md:h-20 gap-2 ${hideSearch ? 'md:flex md:justify-between' : 'md:grid md:grid-cols-[auto_minmax(0,1fr)_auto] md:items-center md:gap-3'}`}>
@@ -156,32 +156,44 @@ const EShopHeader = ({ searchQuery = '', onSearchChange, hideSearch = false }: E
 
           {/* Category Navigation - Desktop */}
           {!isProjectPage && (
-            <nav className="hidden lg:flex items-center gap-2 py-3 overflow-x-auto">
-              {categories.map((category) => (
-                <Link
-                  key={category._id}
-                  to={category.slug === 'all' ? '/eshop' : `/eshop/products?category=${category.slug}`}
-                  className={`px-4 py-2 text-sm font-medium rounded-full whitespace-nowrap transition-colors ${
-                    location.search.includes(category.slug) || (category.slug === 'all' && location.pathname === '/eshop')
-                      ? 'bg-primary text-primary-foreground'
-                      : 'bg-secondary/50 text-foreground hover:bg-secondary'
-                  }`}
-                >
-                  {category.name}
-                </Link>
-              ))}
+            <nav
+              className="hidden lg:flex flex-wrap items-center gap-1.5 py-2.5 border-t border-border/50"
+              aria-label="Product categories"
+            >
+              {categories.map((category) => {
+                const isAll = category.slug === 'all';
+                const activeCategory = new URLSearchParams(location.search).get('category') || '';
+                const isActive = isAll
+                  ? location.pathname === '/eshop' ||
+                    (location.pathname === '/eshop/products' && (!activeCategory || activeCategory === 'all'))
+                  : activeCategory === category.slug;
+
+                return (
+                  <Link
+                    key={category._id}
+                    to={isAll ? '/eshop/products' : `/eshop/products?category=${category.slug}`}
+                    className={`px-3 py-1.5 text-xs xl:text-sm font-medium rounded-full whitespace-nowrap transition-colors ${
+                      isActive
+                        ? 'bg-primary text-primary-foreground'
+                        : 'bg-secondary/50 text-foreground hover:bg-secondary'
+                    }`}
+                  >
+                    {category.name}
+                  </Link>
+                );
+              })}
               <Link 
                 to="/wishlist"
-                className="flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-full bg-secondary/50 text-foreground hover:bg-secondary whitespace-nowrap transition-colors"
+                className="flex items-center gap-1.5 px-3 py-1.5 text-xs xl:text-sm font-medium rounded-full bg-secondary/50 text-foreground hover:bg-secondary whitespace-nowrap transition-colors"
               >
-                <Heart className="w-4 h-4" />
+                <Heart className="w-3.5 h-3.5" />
                 Wish List
               </Link>
               <Link 
                 to="/cart"
-                className="flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-full bg-primary text-primary-foreground whitespace-nowrap transition-colors"
+                className="flex items-center gap-1.5 px-3 py-1.5 text-xs xl:text-sm font-medium rounded-full bg-primary text-primary-foreground whitespace-nowrap transition-colors"
               >
-                <ShoppingCart className="w-4 h-4" />
+                <ShoppingCart className="w-3.5 h-3.5" />
                 Add To Cart
               </Link>
             </nav>

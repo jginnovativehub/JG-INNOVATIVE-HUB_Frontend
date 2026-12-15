@@ -14,14 +14,12 @@ const EShopLayout = ({ children, searchQuery, onSearchChange, hideSearch = false
   const location = useLocation();
   const isProjectPage = location.pathname.startsWith('/project-kits') || location.pathname.startsWith('/project/') || location.pathname.startsWith('/product-development');
 
-  const paddingClass = isProjectPage
-    ? (hideSearch ? 'pt-16 sm:pt-20 lg:pt-24' : 'pt-28 sm:pt-32 lg:pt-24')
-    : (hideSearch ? 'pt-24 sm:pt-28 lg:pt-36' : 'pt-28 sm:pt-32 lg:pt-40');
+  const paddingClass = isProjectPage ? 'pt-0' : 'pt-4 sm:pt-6';
 
   return (
-    <div className="min-h-screen min-h-[100dvh] flex flex-col bg-background overflow-x-hidden">
+    <div className="min-h-screen min-h-[100dvh] flex flex-col bg-background overflow-x-clip">
       <EShopHeader searchQuery={searchQuery} onSearchChange={onSearchChange} hideSearch={hideSearch} />
-      <main className={`flex-1 flex flex-col w-full max-w-full overflow-x-hidden ${paddingClass}`}>
+      <main className={`flex-1 flex flex-col w-full max-w-full overflow-x-clip ${paddingClass}`}>
         {children}
       </main>
       <Footer />

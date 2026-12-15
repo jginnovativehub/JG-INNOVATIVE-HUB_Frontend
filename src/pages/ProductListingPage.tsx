@@ -372,8 +372,12 @@ const ProductListingPage = ({ useMainLayout = false }: ProductListingPageProps) 
           </div>
         </div>
 
-        {/* Category Filter Pills */}
-        <div className="flex flex-wrap gap-1.5 sm:gap-2 mb-6 sm:mb-8">
+        {/* Category Filter Pills (shown below header on mobile/tablet or when using main layout) */}
+        <div
+          className={`flex flex-wrap gap-1.5 sm:gap-2 mb-6 sm:mb-8 ${
+            useMainLayout ? '' : 'lg:hidden'
+          }`}
+        >
           {categories.map((category) => (
             <Link
               key={category._id}

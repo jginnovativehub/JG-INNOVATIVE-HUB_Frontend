@@ -28,20 +28,51 @@ const EShopHomePage = ({ useMainLayout = false }: EShopHomePageProps) => {
   const { categories } = useCategories();
 
   useEffect(() => {
+    let cancelled = false;
     const loadProducts = async () => {
       setIsLoading(true);
       try {
-        const res = await productsApi.getAll();
-        if (res.success) {
-          setProducts(res.data);
+        const batchSize = 100;
+        const firstRes = await productsApi.getAll({ skip: 0, limit: batchSize });
+        if (cancelled || !firstRes.success) return;
+
+        const allLoaded: Product[] = [...firstRes.data];
+        setProducts(allLoaded);
+        setIsLoading(false);
+
+        const totalCount = firstRes.total || allLoaded.length;
+        if (totalCount > allLoaded.length) {
+          const remainingOffsets: number[] = [];
+          for (let skip = batchSize; skip < totalCount; skip += batchSize) {
+            remainingOffsets.push(skip);
+          }
+          const restResponses = await Promise.all(
+            remainingOffsets.map((skip) => productsApi.getAll({ skip, limit: batchSize }))
+          );
+          if (cancelled) return;
+          const seen = new Set(allLoaded.map((p) => p._id));
+          for (const res of restResponses) {
+            if (res.success) {
+              for (const item of res.data) {
+                if (!seen.has(item._id)) {
+                  seen.add(item._id);
+                  allLoaded.push(item);
+                }
+              }
+            }
+          }
+          setProducts([...allLoaded]);
         }
       } catch (error) {
         console.error('Failed to load products:', error);
       } finally {
-        setIsLoading(false);
+        if (!cancelled) setIsLoading(false);
       }
     };
     loadProducts();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const filteredProducts = useMemo(() => {
