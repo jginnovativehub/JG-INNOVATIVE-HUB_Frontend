@@ -8,6 +8,7 @@
  */
 
 import { BRAND_LOGO_SQUARE } from '@/constants/media';
+import { stripHtmlAndEntities } from '@/utils/sanitize';
 
 export const SITE_NAME = 'Innovative Hub';
 /** Default first segment before " | Innovative Hub" for homepage-style titles */
@@ -23,9 +24,12 @@ const SUFFIX = ` | ${SITE_NAME}`;
 /** Base URL for canonical and OG (absolute). No trailing slash. */
 export function getBaseUrl(): string {
   if (typeof import.meta.env.VITE_APP_URL === 'string' && import.meta.env.VITE_APP_URL) {
-    return import.meta.env.VITE_APP_URL.replace(/\/$/, '');
+    return import.meta.env.VITE_APP_URL.replace(/\/$/, '').replace(/^https?:\/\/www\.inovative-hub\.com$/i, 'https://inovative-hub.com');
   }
   if (typeof window !== 'undefined') {
+    if (/^(www\.)?inovative-hub\.com$/i.test(window.location.hostname)) {
+      return 'https://inovative-hub.com';
+    }
     return `${window.location.protocol}//${window.location.host}`;
   }
   return 'https://inovative-hub.com';
@@ -63,12 +67,7 @@ export function normalizeOgType(ogType: string): string {
 
 /** Strip simple HTML for meta descriptions */
 export function stripHtmlForMeta(value: string): string {
-  return value
-    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
-    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
+  return stripHtmlAndEntities(value);
 }
 
 /**

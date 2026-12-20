@@ -8,6 +8,8 @@ import { SITE_NAME } from '@/lib/seo';
 import { ProductSkeletonGrid } from '../components/ProductSkeleton';
 import { productsApi } from '../services/api';
 import { useCategories } from '../hooks/useCategories';
+import { getGstInclusivePrice } from '@/utils/price';
+import { stripHtmlAndEntities } from '@/utils/sanitize';
 import type { Product } from '../utils/products';
 import { getListingSeoBlocks } from '@/lib/listingSeoContent';
 import { Button } from '@/components/ui/button';
@@ -143,13 +145,16 @@ const ProductListingPage = ({ useMainLayout = false }: ProductListingPageProps) 
       result = result.filter((p) => (p.stock ?? 0) > 0);
     }
 
-    // Filter by price range
+    // Filter by price range (matches displayed GST-inclusive price)
     if (priceRange === 'under-500') {
-      result = result.filter((p) => (p.price ?? 0) < 500);
+      result = result.filter((p) => getGstInclusivePrice(p.price ?? 0, p.gstPercentage) < 500);
     } else if (priceRange === '500-2000') {
-      result = result.filter((p) => (p.price ?? 0) >= 500 && (p.price ?? 0) <= 2000);
+      result = result.filter((p) => {
+        const inc = getGstInclusivePrice(p.price ?? 0, p.gstPercentage);
+        return inc >= 500 && inc <= 2000;
+      });
     } else if (priceRange === 'above-2000') {
-      result = result.filter((p) => (p.price ?? 0) > 2000);
+      result = result.filter((p) => getGstInclusivePrice(p.price ?? 0, p.gstPercentage) > 2000);
     }
 
     // Search scoring
@@ -159,7 +164,7 @@ const ProductListingPage = ({ useMainLayout = false }: ProductListingPageProps) 
       const scoreProduct = (product: Product) => {
         const name = (product.name ?? '').toLowerCase();
         const category = (product.category ?? '').toLowerCase();
-        const desc = (product.shortDescription ?? '').replace(/<[^>]*>/g, ' ').toLowerCase();
+        const desc = stripHtmlAndEntities(product.shortDescription).toLowerCase();
         let score = 0;
         for (const w of words) {
           if (name.startsWith(w)) score += 10;

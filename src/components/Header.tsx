@@ -37,7 +37,7 @@ const Header = () => {
           </Link>
 
           {/* Desktop Navigation */}
-          <nav className="hidden lg:flex items-center gap-4 xl:gap-6">
+          <nav className="hidden xl:flex items-center gap-4 2xl:gap-6 min-w-0">
             {navLinks.map((link) => (
               <Link
                 key={link.path}
@@ -52,7 +52,7 @@ const Header = () => {
           </nav>
 
           {/* Desktop Actions */}
-          <div className="hidden lg:flex items-center gap-3">
+          <div className="hidden xl:flex items-center gap-3 shrink-0">
             <Link to="/eshop">
               <Button size="sm" className="gap-2 rounded-full px-5 bg-gradient-to-r from-primary to-primary/80 hover:from-primary/90 hover:to-primary text-primary-foreground shadow-lg shadow-primary/20 hover:shadow-primary/40 transition-all hover:-translate-y-0.5">
                 <ShoppingCart className="w-4 h-4" />
@@ -73,7 +73,7 @@ const Header = () => {
 
           {/* Mobile Menu Button - larger touch target */}
           <button
-            className="lg:hidden p-3 -mr-2 text-white hover:bg-white/10 active:bg-white/20 rounded-lg transition-colors touch-manipulation min-h-[44px] min-w-[44px] flex items-center justify-center"
+            className="xl:hidden p-3 -mr-2 text-white hover:bg-white/10 active:bg-white/20 rounded-lg transition-colors touch-manipulation min-h-[44px] min-w-[44px] flex items-center justify-center"
             onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
             aria-label="Toggle menu"
           >
@@ -83,7 +83,7 @@ const Header = () => {
 
         {/* Mobile Menu */}
         {isMobileMenuOpen && (
-          <div className="lg:hidden py-4 border-t border-white/10 animate-fade-in">
+          <div className="xl:hidden py-4 border-t border-white/10 animate-fade-in">
             <nav className="flex flex-col gap-1">
               {navLinks.map((link) => (
                 <Link

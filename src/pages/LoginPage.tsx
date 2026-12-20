@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { useNavigate, Link, useSearchParams } from 'react-router-dom';
+import { useNavigate, Link, useSearchParams, useLocation } from 'react-router-dom';
 import { Eye, EyeOff, Mail, Lock, User, Phone, ArrowLeft } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import SEO from '@/components/SEO';
@@ -9,7 +9,7 @@ import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
 import { useToast } from '@/hooks/use-toast';
 import LogoMark from '@/components/LogoMark';
-import { ApiError, authApi, clearKnownAccount, hasKnownAccount } from '@/services/api';
+import { ApiError, authApi, clearKnownAccount } from '@/services/api';
 import { normalizeIndianMobile10, isValidIndianMobile10 } from '@/utils/phone';
 
 declare global {
@@ -64,15 +64,19 @@ const getRedirectPath = (searchParams: URLSearchParams): string => {
 
 const LoginPage: React.FC = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const [searchParams] = useSearchParams();
   const { login, register, googleLogin, isAuthenticated, isLoading: authLoading } = useAuth();
   const { toast } = useToast();
-  
+
+  const isFromCheckout =
+    searchParams.get('from') === 'checkout' || searchParams.get('redirect') === '/checkout';
+
   const getInitialIsLogin = (): boolean => {
+    if (location.pathname === '/signup') return false;
     const modeParam = searchParams.get('mode');
     if (modeParam === 'signup') return false;
-    if (modeParam === 'signin') return true;
-    return hasKnownAccount();
+    return true;
   };
 
   const [isLogin, setIsLogin] = useState<boolean>(getInitialIsLogin);
@@ -117,6 +121,24 @@ const LoginPage: React.FC = () => {
         toast({ title: 'Welcome back!', description: 'You have logged in successfully.' });
         navigate(getRedirectPath(searchParams), { replace: true });
       } else {
+        if (!formData.name.trim()) {
+          toast({
+            title: 'Name required',
+            description: 'Please enter your full name to create an account.',
+            variant: 'destructive',
+          });
+          setIsLoading(false);
+          return;
+        }
+        if (formData.password.length < 8) {
+          toast({
+            title: 'Password too short',
+            description: 'Password must be at least 8 characters long.',
+            variant: 'destructive',
+          });
+          setIsLoading(false);
+          return;
+        }
         if (!consentAccepted) {
           toast({
             title: 'Consent required',
@@ -194,7 +216,7 @@ const LoginPage: React.FC = () => {
       } else if (errMsg.includes('already exists') || errMsg.includes('already registered')) {
         message = 'An account with this email already exists. Please sign in.';
       } else if (errMsg.includes('Password should be')) {
-        message = 'Password should be at least 6 characters';
+        message = 'Password should be at least 8 characters';
       } else {
         message = errMsg || message;
       }
@@ -335,7 +357,7 @@ const LoginPage: React.FC = () => {
       <SEO
         title={isLogin ? 'Login' : 'Sign Up'}
         description={isLogin ? 'Sign in to your Innovative Hub account.' : 'Create your Innovative Hub account.'}
-        path="/login"
+        path={isLogin ? '/login' : '/signup'}
         noIndex
       />
       <div className="w-full max-w-md">
@@ -370,6 +392,11 @@ const LoginPage: React.FC = () => {
           <p className="text-muted-foreground mt-2 text-sm sm:text-base">
             {isLogin ? 'Sign in to your account' : 'Join Innovative Hub today'}
           </p>
+          {isFromCheckout && (
+            <p className="mt-3 text-xs sm:text-sm text-primary bg-primary/10 border border-primary/20 rounded-lg px-3 py-2">
+              Please sign in or create an account to complete your checkout.
+            </p>
+          )}
         </div>
 
         {/* Form Card */}
@@ -378,17 +405,19 @@ const LoginPage: React.FC = () => {
             {/* Name - Only for Register */}
             {!isLogin && (
               <div className="space-y-2">
-                <Label htmlFor="name">Full Name</Label>
+                <Label htmlFor="name">Full Name <span className="text-destructive">*</span></Label>
                 <div className="relative">
                   <User className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                   <Input
                     id="name"
                     name="name"
                     type="text"
-                    placeholder="Enter your name"
+                    autoComplete="name"
+                    placeholder="Enter your full name"
                     value={formData.name}
                     onChange={handleChange}
                     className="pl-10"
+                    required
                   />
                 </div>
               </div>
@@ -403,6 +432,7 @@ const LoginPage: React.FC = () => {
                   id="email"
                   name="email"
                   type="email"
+                  autoComplete="email"
                   placeholder="Enter your email"
                   value={formData.email}
                   onChange={handleChange}
@@ -421,12 +451,13 @@ const LoginPage: React.FC = () => {
                   id="password"
                   name="password"
                   type={showPassword ? 'text' : 'password'}
+                  autoComplete={isLogin ? 'current-password' : 'new-password'}
                   placeholder="Enter your password"
                   value={formData.password}
                   onChange={handleChange}
                   className="pl-10 pr-10"
                   required
-                  minLength={6}
+                  minLength={8}
                 />
                 <button
                   type="button"
@@ -438,7 +469,7 @@ const LoginPage: React.FC = () => {
                 </button>
               </div>
               {!isLogin && (
-                <p className="text-xs text-muted-foreground">Password must be at least 6 characters</p>
+                <p className="text-xs text-muted-foreground">Password must be at least 8 characters</p>
               )}
               {isLogin && (
                 <div className="text-right">

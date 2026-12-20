@@ -1,5 +1,4 @@
 {
-  "$schema": "https://openapi.vercel.sh/vercel.json",
   "headers": [
     {
       "source": "/(.*)",
@@ -7,15 +6,50 @@
         { "key": "X-Content-Type-Options", "value": "nosniff" },
         { "key": "X-Frame-Options", "value": "DENY" },
         { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
-        { "key": "Strict-Transport-Security", "value": "max-age=31536000; includeSubDomains; preload" }
+        { "key": "Strict-Transport-Security", "value": "max-age=31536000; includeSubDomains; preload" },
+        { "key": "Permissions-Policy", "value": "camera=(), microphone=(), geolocation=()" },
+        {
+          "key": "Content-Security-Policy-Report-Only",
+          "value": "default-src 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com https://checkout.razorpay.com https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' https: data: blob:; connect-src 'self' https://jg-innovative-hub-backend.onrender.com https://accounts.google.com https://api.razorpay.com https://lumberjack.razorpay.com https://challenges.cloudflare.com; frame-src 'self' https://accounts.google.com https://api.razorpay.com https://challenges.cloudflare.com; base-uri 'self'; form-action 'self'; object-src 'none';"
+        }
       ]
     }
   ],
   "rewrites": [
-    {
-      "source": "/(.*)",
-      "destination": "/index.html"
-    }
+    { "source": "/", "destination": "/index.html" },
+    { "source": "/login", "destination": "/index.html" },
+    { "source": "/signup", "destination": "/index.html" },
+    { "source": "/forgot-password", "destination": "/index.html" },
+    { "source": "/reset-password", "destination": "/index.html" },
+    { "source": "/verify-email", "destination": "/index.html" },
+    { "source": "/eshop", "destination": "/index.html" },
+    { "source": "/eshop/products", "destination": "/index.html" },
+    { "source": "/product/:id", "destination": "/index.html" },
+    { "source": "/cart", "destination": "/index.html" },
+    { "source": "/checkout", "destination": "/index.html" },
+    { "source": "/order-success", "destination": "/index.html" },
+    { "source": "/about", "destination": "/index.html" },
+    { "source": "/contact", "destination": "/index.html" },
+    { "source": "/faq", "destination": "/index.html" },
+    { "source": "/account", "destination": "/index.html" },
+    { "source": "/order/:orderId", "destination": "/index.html" },
+    { "source": "/order-tracking", "destination": "/index.html" },
+    { "source": "/wishlist", "destination": "/index.html" },
+    { "source": "/tutor-directory", "destination": "/index.html" },
+    { "source": "/tutor/:id", "destination": "/index.html" },
+    { "source": "/tutor-registration", "destination": "/index.html" },
+    { "source": "/tutor-dashboard", "destination": "/index.html" },
+    { "source": "/workshops", "destination": "/index.html" },
+    { "source": "/workshop/:id", "destination": "/index.html" },
+    { "source": "/internships", "destination": "/index.html" },
+    { "source": "/privacy-policy", "destination": "/index.html" },
+    { "source": "/terms-conditions", "destination": "/index.html" },
+    { "source": "/gallery", "destination": "/index.html" },
+    { "source": "/product-development", "destination": "/index.html" },
+    { "source": "/product-development/:id", "destination": "/index.html" },
+    { "source": "/project-kits", "destination": "/index.html" },
+    { "source": "/project/:id", "destination": "/index.html" },
+    { "source": "/profile/:userId", "destination": "/index.html" }
   ],
   "trailingSlash": false
 }

@@ -6,24 +6,55 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { MapPin, Phone, Mail, Clock } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { API_BASE_URL } from '@/services/api';
 
 const CONTACT_NUMBER = '7008999645';
-
-/** In production (e.g. Vercel) there is no proxy: use backend URL from env. In dev, proxy forwards /api to backend. */
-const API_BASE = typeof import.meta.env.VITE_API_URL === 'string' && import.meta.env.VITE_API_URL.trim()
-  ? import.meta.env.VITE_API_URL.trim().replace(/\/$/, '')
-  : '';
+const CONTACT_EMAIL = 'support@inovative-hub.com';
+const MAX_CONTACT_FILES = 3;
+const MAX_CONTACT_FILE_BYTES = 10 * 1024 * 1024;
+const TURNSTILE_SITE_KEY =
+  typeof import.meta.env.VITE_TURNSTILE_SITE_KEY === 'string'
+    ? import.meta.env.VITE_TURNSTILE_SITE_KEY.trim()
+    : '';
 
 const ContactPage = () => {
   const [searchParams] = useSearchParams();
   const fromOrder = searchParams.get('fromOrder') === '1';
+  const presetSubject = (searchParams.get('subject') || '').slice(0, 150);
   const [files, setFiles] = useState<File[]>([]);
   const [progress, setProgress] = useState<Record<string, number>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [successMessage, setSuccessMessage] = useState('');
-  const [form, setForm] = useState({ firstName: '', lastName: '', email: '', subject: '', message: '' });
+  const [form, setForm] = useState({ firstName: '', lastName: '', email: '', subject: presetSubject, message: '' });
   const [errorMessage, setErrorMessage] = useState('');
+  const [turnstileToken, setTurnstileToken] = useState('');
+  const turnstileRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!TURNSTILE_SITE_KEY || !turnstileRef.current) return;
+    const renderWidget = () => {
+      const ts = (window as unknown as { turnstile?: { render: (el: HTMLElement, opts: Record<string, unknown>) => void } }).turnstile;
+      if (ts && turnstileRef.current) {
+        turnstileRef.current.innerHTML = '';
+        ts.render(turnstileRef.current, {
+          sitekey: TURNSTILE_SITE_KEY,
+          callback: (token: string) => setTurnstileToken(token),
+          'expired-callback': () => setTurnstileToken(''),
+        });
+      }
+    };
+    if ((window as unknown as { turnstile?: unknown }).turnstile) {
+      renderWidget();
+      return;
+    }
+    const script = document.createElement('script');
+    script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+    script.async = true;
+    script.defer = true;
+    script.onload = renderWidget;
+    document.head.appendChild(script);
+  }, []);
 
   const formatFileSize = (size: number) => {
     if (size < 1024) return `${size} B`;
@@ -33,10 +64,23 @@ const ContactPage = () => {
 
   const handleFilesChange = (selected: FileList | null) => {
     if (!selected) return;
+    setErrorMessage('');
     const list = Array.from(selected);
-    setFiles(list);
+    if (list.length > MAX_CONTACT_FILES) {
+      setErrorMessage(`You can attach at most ${MAX_CONTACT_FILES} files.`);
+      setFiles(list.slice(0, MAX_CONTACT_FILES));
+    } else {
+      const oversized = list.find((f) => f.size > MAX_CONTACT_FILE_BYTES);
+      if (oversized) {
+        setErrorMessage(`"${oversized.name}" exceeds the 10 MB per-file limit.`);
+        setFiles([]);
+        setProgress({});
+        return;
+      }
+      setFiles(list);
+    }
     const initial: Record<string, number> = {};
-    list.forEach((file) => {
+    list.slice(0, MAX_CONTACT_FILES).forEach((file) => {
       initial[file.name] = 0;
     });
     setProgress(initial);
@@ -48,6 +92,18 @@ const ContactPage = () => {
     const fullName = `${form.firstName} ${form.lastName}`.trim();
     if (!fullName || !form.email.trim() || !form.message.trim()) {
       setErrorMessage('Name, email, and message are required.');
+      return;
+    }
+    if (form.subject.trim().length > 150) {
+      setErrorMessage('Subject must be 150 characters or fewer.');
+      return;
+    }
+    if (form.message.trim().length > 2000) {
+      setErrorMessage('Message must be 2000 characters or fewer.');
+      return;
+    }
+    if (TURNSTILE_SITE_KEY && !turnstileToken) {
+      setErrorMessage('Please complete the anti-spam verification check.');
       return;
     }
     setIsSubmitting(true);
@@ -71,8 +127,9 @@ const ContactPage = () => {
         payload.append('email', form.email.trim());
         if (form.subject.trim()) payload.append('subject', form.subject.trim());
         payload.append('message', form.message.trim());
+        if (turnstileToken) payload.append('turnstileToken', turnstileToken);
         files.forEach((file) => payload.append('files', file));
-        const res = await fetch(`${API_BASE}/api/contact`, { method: 'POST', body: payload });
+        const res = await fetch(`${API_BASE_URL}/api/contact`, { method: 'POST', body: payload });
         if (!res.ok) {
           const text = await res.text();
           let message = 'Your message could not be sent. Please try again or contact us by phone.';
@@ -130,7 +187,7 @@ const ContactPage = () => {
                   Use the form below to send your 3D printing inquiry, or contact us directly on the number given below for faster assistance.
                 </p>
                 <p className="text-sm font-medium text-foreground">
-                  You can also contact us on: <a href={`tel:${CONTACT_NUMBER}`} className="text-primary hover:underline">{CONTACT_NUMBER}</a>
+                  You can also contact us on: <a href={`tel:+91${CONTACT_NUMBER}`} className="text-primary hover:underline">+91 {CONTACT_NUMBER}</a>
                 </p>
               </div>
             )}
@@ -148,6 +205,8 @@ const ContactPage = () => {
                     <Label htmlFor="firstName">First Name</Label>
                     <Input 
                       id="firstName" 
+                      autoComplete="given-name"
+                      maxLength={50}
                       placeholder="John" 
                       value={form.firstName}
                       onChange={(e) => setForm({ ...form, firstName: e.target.value })}
@@ -159,6 +218,8 @@ const ContactPage = () => {
                     <Label htmlFor="lastName">Last Name</Label>
                     <Input 
                       id="lastName" 
+                      autoComplete="family-name"
+                      maxLength={50}
                       placeholder="Doe" 
                       value={form.lastName}
                       onChange={(e) => setForm({ ...form, lastName: e.target.value })}
@@ -172,6 +233,8 @@ const ContactPage = () => {
                   <Input 
                     id="email" 
                     type="email" 
+                    autoComplete="email"
+                    maxLength={254}
                     placeholder="john@example.com" 
                     value={form.email}
                     onChange={(e) => setForm({ ...form, email: e.target.value })}
@@ -183,6 +246,7 @@ const ContactPage = () => {
                   <Label htmlFor="subject">Subject</Label>
                   <Input 
                     id="subject" 
+                    maxLength={150}
                     placeholder="How can we help?" 
                     value={form.subject}
                     onChange={(e) => setForm({ ...form, subject: e.target.value })}
@@ -190,9 +254,13 @@ const ContactPage = () => {
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="message">Message</Label>
+                  <div className="flex items-center justify-between">
+                    <Label htmlFor="message">Message</Label>
+                    <span className="text-[11px] text-muted-foreground">{form.message.length}/2000</span>
+                  </div>
                   <Textarea 
                     id="message" 
+                    maxLength={2000}
                     placeholder="Tell us more about your inquiry..." 
                     rows={5}
                     value={form.message}
@@ -202,7 +270,7 @@ const ContactPage = () => {
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="attachments">Attachments</Label>
+                  <Label htmlFor="attachments">Attachments (max 3 files, 10 MB each)</Label>
                   <Input
                     id="attachments"
                     type="file"
@@ -211,6 +279,9 @@ const ContactPage = () => {
                     onChange={(e) => handleFilesChange(e.target.files)}
                     className="bg-background/50"
                   />
+                  <p className="text-[11px] text-muted-foreground">
+                    Allowed formats: PDF, PNG, JPG, WEBP, STL, OBJ, STEP, IGES.
+                  </p>
                   {files.length > 0 && (
                     <div className="space-y-2">
                       {files.map((file) => (
@@ -244,7 +315,8 @@ const ContactPage = () => {
                   By submitting this form, you acknowledge that your contact details and message will be processed to respond to your inquiry in compliance with our{' '}
                   <a href="/privacy-policy" className="text-primary underline">Privacy Policy</a> and the Digital Personal Data Protection Act, 2023.
                 </p>
-                <Button type="submit" className="w-full rounded-lg">
+                {TURNSTILE_SITE_KEY && <div ref={turnstileRef} className="my-2" />}
+                <Button type="submit" className="w-full rounded-lg" disabled={isSubmitting}>
                   {isSubmitting ? 'Sending...' : 'Send Message'}
                 </Button>
               </form>
@@ -277,7 +349,7 @@ const ContactPage = () => {
                     <div>
                       <h3 className="font-medium text-foreground">Phone</h3>
                       <p className="text-sm text-muted-foreground">
-                        <a href={`tel:${CONTACT_NUMBER}`} className="text-primary hover:underline">{CONTACT_NUMBER}</a>
+                        <a href={`tel:+91${CONTACT_NUMBER}`} className="text-primary hover:underline">+91 {CONTACT_NUMBER}</a>
                       </p>
                     </div>
                   </div>
@@ -288,8 +360,8 @@ const ContactPage = () => {
                     <div>
                       <h3 className="font-medium text-foreground">Email</h3>
                       <p className="text-sm text-muted-foreground">
-                        <a href="mailto:supportinnovativehub@gmail.com" className="text-primary hover:underline">
-                          supportinnovativehub@gmail.com
+                        <a href={`mailto:${CONTACT_EMAIL}`} className="text-primary hover:underline">
+                          {CONTACT_EMAIL}
                         </a>
                       </p>
                     </div>

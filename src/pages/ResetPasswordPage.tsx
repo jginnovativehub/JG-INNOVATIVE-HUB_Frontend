@@ -25,8 +25,8 @@ const ResetPasswordPage = () => {
       toast({ title: 'Invalid link', description: 'Reset token is missing.', variant: 'destructive' });
       return;
     }
-    if (password.length < 6) {
-      toast({ title: 'Error', description: 'Password must be at least 6 characters.', variant: 'destructive' });
+    if (password.length < 8) {
+      toast({ title: 'Error', description: 'Password must be at least 8 characters.', variant: 'destructive' });
       return;
     }
     if (password !== confirmPassword) {
@@ -71,12 +71,13 @@ const ResetPasswordPage = () => {
                 <Input
                   id="password"
                   type="password"
+                  autoComplete="new-password"
                   placeholder="Enter new password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   className="pl-10"
                   required
-                  minLength={6}
+                  minLength={8}
                 />
               </div>
             </div>
@@ -88,12 +89,13 @@ const ResetPasswordPage = () => {
                 <Input
                   id="confirmPassword"
                   type="password"
+                  autoComplete="new-password"
                   placeholder="Confirm new password"
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   className="pl-10"
                   required
-                  minLength={6}
+                  minLength={8}
                 />
               </div>
             </div>

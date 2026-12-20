@@ -1,4 +1,4 @@
-// API Service for connecting to external backend
+import { stripHtmlAndEntities } from '@/utils/sanitize';
 const PRODUCTION_API_URL = 'https://jg-innovative-hub-backend.onrender.com';
 const configuredApiUrl = typeof import.meta.env.VITE_API_URL === 'string'
   ? import.meta.env.VITE_API_URL.trim()
@@ -9,6 +9,7 @@ const RAW_API_URL = import.meta.env.DEV
     ? configuredApiUrl
     : PRODUCTION_API_URL;
 const API_URL = RAW_API_URL.endsWith('/') ? RAW_API_URL.slice(0, -1) : RAW_API_URL;
+export const API_BASE_URL = API_URL;
 
 interface ApiResponse<T = unknown> {
   success: boolean;
@@ -30,9 +31,9 @@ export class ApiError extends Error {
   }
 }
 
-// Helper to get auth token
+// Helper to get auth token (customer frontend reads user token only)
 const getAuthToken = (): string | null => {
-  return localStorage.getItem('authToken') || localStorage.getItem('adminToken');
+  return localStorage.getItem('authToken');
 };
 
 // Helper to set auth token
@@ -168,16 +169,7 @@ export const authApi = {
   },
 };
 
-const stripHtml = (value: string) =>
-  value
-    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
-    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
-    .replace(/<\/(li|p|div|h\d)>/gi, '\n')
-    .replace(/<br\s*\/?>/gi, '\n')
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/&nbsp;/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
+const stripHtml = (value: string) => stripHtmlAndEntities(value);
 
 const extractQuickNotes = (longDescription: string, shortDescription: string) => {
   const text = stripHtml(longDescription || '');
@@ -229,7 +221,7 @@ const toFrontendProduct = (p: Record<string, unknown>): Product => {
   return {
     _id: (p._id || p.id || p.sku)?.toString() || '',
     name: (p.name as string) || '',
-    shortDescription: (p.shortDescription as string) || '',
+    shortDescription: stripHtmlAndEntities((p.shortDescription as string) || ''),
     longDescription: (p.longDescription as string) || '',
     price: Number(p.sellingPrice ?? p.price) || 0,
     mrp: Number(p.mrp) || 0,
@@ -376,7 +368,7 @@ export const productDevContentApi = {
 export const consultationApi = {
   getMyConsultations: async () => {
     const res = await fetchWithAuth<unknown>('/api/contact/consultation/my-bookings');
-    return res as ApiResponse<any[]>;
+    return res as ApiResponse<Record<string, unknown>[]>;
   }
 };
 
@@ -1311,7 +1303,7 @@ export const feedbackApi = {
 export const projectBookingApi = {
   createOrder: async () => {
     const res = await fetchWithAuth<unknown>('/api/project-bookings/razorpay-order', { method: 'POST' });
-    return res as ApiResponse<any>;
+    return res as ApiResponse<Record<string, unknown>>;
   },
       submit: async (formData: FormData) => {
       const token = getAuthToken();
@@ -1326,11 +1318,11 @@ export const projectBookingApi = {
         const error = await res.json().catch(() => ({ message: 'Network error' }));
         throw new Error(error.message || 'Request failed');
       }
-      return res.json() as Promise<ApiResponse<any>>;
+      return res.json() as Promise<ApiResponse<Record<string, unknown>>>;
     },
   getMyBookings: async () => {
     const res = await fetchWithAuth<unknown>('/api/project-bookings/my-bookings');
-    return res as ApiResponse<any[]>;
+    return res as ApiResponse<Record<string, unknown>[]>;
   }
 };
 
@@ -1371,7 +1363,7 @@ export const privacyApi = {
 
   /** DPDP Act Section 14 - Right to nominate */
   updateNominee: async (nominee: { name: string; relationship: string; contact: string; email?: string }) => {
-    return fetchWithAuth<{ message: string; data: any }>('/api/privacy/nominee', {
+    return fetchWithAuth<{ message: string; data: Record<string, unknown> }>('/api/privacy/nominee', {
       method: 'PUT',
       body: JSON.stringify(nominee),
     });
@@ -1379,7 +1371,7 @@ export const privacyApi = {
 
   /** DPDP Act Section 6(4) - Consent management & withdrawal */
   updateConsentPreferences: async (payload: { marketingConsent?: boolean; withdrawNonEssential?: boolean }) => {
-    return fetchWithAuth<{ message: string; data: any }>('/api/privacy/consent', {
+    return fetchWithAuth<{ message: string; data: Record<string, unknown> }>('/api/privacy/consent', {
       method: 'PUT',
       body: JSON.stringify(payload),
     });

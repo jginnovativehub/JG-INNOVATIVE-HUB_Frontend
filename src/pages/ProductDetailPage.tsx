@@ -13,8 +13,9 @@ import { useWishlist } from '../context/WishlistContext';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
 import ProductReviews from '@/components/ProductReviews';
-import { formatPrice } from '@/utils/price';
-import { isCustom3dProduct, CONTACT_US_3D_SKU } from '@/utils/productHelpers';
+import { formatPrice, formatRupees, getDiscountPercent, getGstInclusivePrice } from '@/utils/price';
+import { escapeHtml, formatShortDescriptionHtml, sanitizeHtml, stripHtmlAndEntities } from '@/utils/sanitize';
+import { isCustom3dProduct, CONTACT_US_3D_SKU, getStockStatus } from '@/utils/productHelpers';
 import { BRAND_LOGO, PLACEHOLDER_IMAGE } from '@/constants/media';
 import {
   buildProductDetailJsonLdGraphString,
@@ -91,16 +92,30 @@ const ProductDetailPage = () => {
   useEffect(() => {
     if (!product) return;
     let cancelled = false;
+
+    const RECENT_KEY = 'ih_recent_products';
+    let cachedRecent: Product[] = [];
+    try {
+      const raw = sessionStorage.getItem(RECENT_KEY);
+      if (raw) cachedRecent = (JSON.parse(raw) as Product[]).filter((p) => p && p._id);
+      const updatedRecent = [product, ...cachedRecent.filter((p) => p._id !== product._id)].slice(0, 8);
+      sessionStorage.setItem(RECENT_KEY, JSON.stringify(updatedRecent));
+    } catch {
+      cachedRecent = [];
+    }
+
     const loadRelated = async () => {
       try {
-        const res = await productsApi.getAll();
+        const res = await productsApi.getAll({
+          category: product.category ? slugify(product.category) : undefined,
+          limit: 6,
+        });
         if (cancelled) return;
         if (res.success) {
-          const list = res.data;
-          setRelatedProducts(
-            list.filter((p) => p.category === product.category && p._id !== product._id).slice(0, 5)
-          );
-          setRecentProducts(list.slice(0, 5));
+          const sameCat = res.data.filter((p) => p._id !== product._id).slice(0, 5);
+          setRelatedProducts(sameCat);
+          const others = cachedRecent.filter((p) => p._id !== product._id).slice(0, 5);
+          setRecentProducts(others.length > 0 ? others : sameCat);
         }
       } catch (error) {
         console.error('Failed to load related products:', error);
@@ -136,8 +151,8 @@ const ProductDetailPage = () => {
   const productJsonLdGraph = useMemo(() => {
     if (!product) return null;
     const desc =
-      product.shortDescription?.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim() ||
-      product.longDescription?.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim() ||
+      stripHtmlAndEntities(product.shortDescription) ||
+      stripHtmlAndEntities(product.longDescription) ||
       '';
     const fromReviews = mapReviewsForProductJsonLd(publicReviews);
     return buildProductDetailJsonLdGraphString(
@@ -145,7 +160,7 @@ const ProductDetailPage = () => {
         name: product.name,
         description: desc || product.name,
         image: product.images?.length ? product.images : [BRAND_LOGO],
-        price: product.price,
+        price: getGstInclusivePrice(product.price, product.gstPercentage),
         stock: product.stock,
         path: `/product/${product._id}`,
         sku: product.sku,
@@ -254,36 +269,14 @@ const ProductDetailPage = () => {
     }
   };
 
-  const discount = product.mrp > 0 ? Math.round(((product.mrp - product.price) / product.mrp) * 100) : 0;
+  const inclusivePrice = getGstInclusivePrice(product.price, product.gstPercentage);
+  const discount = getDiscountPercent(product.mrp, inclusivePrice);
   const inWishlist = isInWishlist(product._id);
   const inCart = isInCart(product._id);
   const cartQty = getQuantity(product._id);
-  const stockStatus = (() => {
-    if (product.stock <= 0) return { label: 'Out of stock', color: 'bg-destructive' };
-    if (product.stock < 5) return { label: `Low stock (${product.stock})`, color: 'bg-destructive' };
-    if (product.stock <= 10) return { label: `Limited stock (${product.stock})`, color: 'bg-yellow-500' };
-    return { label: `In stock (${product.stock})`, color: 'bg-green-500' };
-  })();
+  const stockStatus = getStockStatus(product.stock);
   const isCustom3d = isCustom3dProduct(product);
-
-  const escapeHtml = (value: string) =>
-    value
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;');
-
-  const rawShort = product.shortDescription?.trim() || '';
-  const shortHasHtml = /<\/?[a-z][\s\S]*>/i.test(rawShort);
-  const formattedShortHtml = (() => {
-    if (!rawShort) return '';
-    if (shortHasHtml) return rawShort;
-    return rawShort
-      .split(/\n+/)
-      .map((line) => line.trim())
-      .filter(Boolean)
-      .map((line) => `<p>${escapeHtml(line)}</p>`)
-      .join('');
-  })();
+  const formattedShortHtml = formatShortDescriptionHtml(product.shortDescription);
 
   const rawLong = product.longDescription?.trim() || '';
   const hasHtml = /<\/?[a-z][\s\S]*>/i.test(rawLong);
@@ -319,6 +312,10 @@ const ProductDetailPage = () => {
   })();
 
   const handleAddToCart = async () => {
+    if (product.stock <= 0) {
+      toast({ title: 'Out of stock', description: 'This product is currently unavailable.', variant: 'destructive' });
+      return;
+    }
     if (product.stock > 0 && quantity > product.stock) {
       toast({ title: 'Not enough stock', description: 'Please reduce the quantity.', variant: 'destructive' });
       return;
@@ -357,7 +354,7 @@ const ProductDetailPage = () => {
         description: 'Please sign in to proceed with your order.',
         variant: 'destructive',
       });
-      navigate('/login?redirect=/checkout');
+      navigate('/login?redirect=/checkout&from=checkout');
       return;
     }
     navigate('/checkout');
@@ -375,7 +372,7 @@ const ProductDetailPage = () => {
             description: 'Please sign in to proceed with your order.',
             variant: 'destructive',
           });
-          navigate('/login?redirect=/checkout');
+          navigate('/login?redirect=/checkout&from=checkout');
           return;
         }
         navigate('/checkout');
@@ -636,15 +633,17 @@ const ProductDetailPage = () => {
               {/* Price */}
               <div className="space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-2xl sm:text-3xl font-bold text-foreground">₹{formatPrice(product.price)}</span>
-                  {product.mrp > product.price && (
+                  <span className="text-2xl sm:text-3xl font-bold text-foreground">₹{formatRupees(inclusivePrice)}</span>
+                  {product.mrp > inclusivePrice && (
                     <>
                       <span className="text-xl text-muted-foreground line-through">₹{formatPrice(product.mrp)}</span>
                       <span className="text-lg text-green-500 font-medium">{discount}% off</span>
                     </>
                   )}
                 </div>
-                <p className="text-sm text-muted-foreground">Price (Excluding GST)</p>
+                <p className="text-sm text-muted-foreground">
+                  Inclusive of {product.gstPercentage || 18}% GST (Base: ₹{formatPrice(product.price)})
+                </p>
                 <div className="flex items-center gap-2 text-sm text-muted-foreground">
                   <span className={`inline-block w-2 h-2 rounded-full ${stockStatus.color}`} />
                   <span>{stockStatus.label}</span>
@@ -725,6 +724,17 @@ const ProductDetailPage = () => {
                     </Button>
                   </div>
                 </div>
+              ) : product.stock <= 0 ? (
+                <div className="flex flex-col sm:flex-row gap-3">
+                  <Button type="button" size="lg" variant="secondary" className="flex-1 min-h-[48px] w-full" disabled>
+                    Out of stock
+                  </Button>
+                  <Button type="button" size="lg" variant="outline" className="flex-1 min-h-[48px] w-full" asChild>
+                    <Link to={`/contact?subject=${encodeURIComponent(`Restock alert: ${product.name} (${product.sku})`)}`}>
+                      Notify me
+                    </Link>
+                  </Button>
+                </div>
               ) : (
                 <div className="flex flex-col sm:flex-row gap-3">
                   <Button
@@ -776,7 +786,7 @@ const ProductDetailPage = () => {
                 className={`text-muted-foreground whitespace-pre-line transition-[max-height] duration-200 ${
                   longDescExpanded ? 'max-h-none' : 'max-h-40 sm:max-h-48 overflow-hidden'
                 }`}
-                dangerouslySetInnerHTML={{ __html: formattedLongHtml }}
+                dangerouslySetInnerHTML={{ __html: sanitizeHtml(formattedLongHtml) }}
               />
               {!longDescExpanded && formattedLongHtml.length > 320 && (
                 <div
@@ -822,11 +832,9 @@ const ProductDetailPage = () => {
         {/* Datasheet */}
         {product.datasheet && (
           <section className="mb-12">
-            <h2 className="text-2xl font-bold text-foreground mb-4">Datasheet of {product.name.split(' ')[0]}</h2>
+            <h2 className="text-2xl font-bold text-foreground mb-4">Datasheet</h2>
             <div className="bg-secondary/20 rounded-xl p-6">
-              <p className="text-muted-foreground">
-                {product.datasheet} - This is the filler text to be filled in the line inf for need it and it may need.
-              </p>
+              <p className="text-muted-foreground">{product.datasheet}</p>
             </div>
           </section>
         )}

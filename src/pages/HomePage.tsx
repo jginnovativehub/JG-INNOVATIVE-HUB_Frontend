@@ -104,10 +104,12 @@ const WebsiteFeedback = () => {
         <div className="mb-6">
           <textarea
             value={message}
+            maxLength={2000}
             onChange={(e) => setMessage(e.target.value)}
             placeholder="Tell us what you think..."
             className="w-full bg-[#0f172a]/80 border border-border/40 rounded-xl p-4 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-primary/50 focus:ring-1 focus:ring-primary/50 min-h-[120px] resize-y"
           />
+          <p className="text-[11px] text-gray-400 text-right mt-1">{message.length}/2000</p>
         </div>
         <Button
           type="submit"

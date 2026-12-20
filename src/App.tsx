@@ -69,7 +69,25 @@ const queryClient = new QueryClient();
 
 const VisitorTracker = () => {
   useEffect(() => {
-    visitorsApi.hit().catch(() => {});
+    try {
+      if (sessionStorage.getItem('ih_visitor_hit') === '1') return;
+      sessionStorage.setItem('ih_visitor_hit', '1');
+    } catch {
+      // Ignore storage errors in restricted contexts
+    }
+    visitorsApi
+      .hit()
+      .then((res) => {
+        if (res.success && typeof res.data?.count === 'number') {
+          try {
+            sessionStorage.setItem('ih_visitor_count', String(res.data.count));
+          } catch {
+            // Ignore storage errors
+          }
+          window.dispatchEvent(new CustomEvent('visitor-count-updated', { detail: res.data.count }));
+        }
+      })
+      .catch(() => {});
   }, []);
   return null;
 };
@@ -91,6 +109,7 @@ const App = () => (
                 <Routes>
                   <Route path="/" element={<Layout><HomePage /></Layout>} />
                   <Route path="/login" element={<LoginPage />} />
+                  <Route path="/signup" element={<LoginPage />} />
                   <Route path="/forgot-password" element={<ForgotPasswordPage />} />
                   <Route path="/reset-password" element={<ResetPasswordPage />} />
                   <Route path="/verify-email" element={<VerifyEmailPage />} />

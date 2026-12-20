@@ -11,7 +11,8 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
 import ProductReviews from '@/components/ProductReviews';
-import { formatPrice } from '@/utils/price';
+import { formatPrice, formatRupees, getDiscountPercent, getGstInclusivePrice } from '@/utils/price';
+import { sanitizeHtml, stripHtmlAndEntities } from '@/utils/sanitize';
 import { PLACEHOLDER_IMAGE, BRAND_LOGO } from '@/constants/media';
 import EShopLayout from '../components/EShopLayout';
 
@@ -152,7 +153,7 @@ const ProjectDetailPage = () => {
         description: 'Please sign in to proceed with your order.',
         variant: 'destructive',
       });
-      navigate('/login?redirect=/checkout');
+      navigate('/login?redirect=/checkout&from=checkout');
       return;
     }
     navigate('/checkout');
@@ -209,7 +210,8 @@ const ProjectDetailPage = () => {
     );
   }
 
-  const discount = project.mrp > 0 ? Math.round(((project.mrp - project.price) / project.mrp) * 100) : 0;
+  const inclusivePrice = getGstInclusivePrice(project.price, project.gstPercentage);
+  const discount = getDiscountPercent(project.mrp, inclusivePrice);
   const inCart = isInCart(project._id);
   const cartQty = getQuantity(project._id);
   const isWishlisted = isInWishlist(project._id);
@@ -238,7 +240,7 @@ const ProjectDetailPage = () => {
               '@type': 'Offer',
               url: `https://inovative-hub.com/project/${project._id}`,
               priceCurrency: 'INR',
-              price: project.price,
+              price: inclusivePrice,
               itemCondition: 'https://schema.org/NewCondition',
               availability: project.stock > 0 ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock'
             }
@@ -359,14 +361,14 @@ const ProjectDetailPage = () => {
               </div>
 
               <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
-                {project.shortDescription}
+                {stripHtmlAndEntities(project.shortDescription)}
               </p>
 
               {/* Price & Stock */}
               <div className="space-y-1 bg-secondary/15 border border-border/30 p-4 rounded-xl">
                 <div className="flex flex-wrap items-center gap-2.5">
-                  <span className="text-2xl sm:text-3xl font-extrabold text-foreground">₹{formatPrice(project.price)}</span>
-                  {project.mrp > project.price && (
+                  <span className="text-2xl sm:text-3xl font-extrabold text-foreground">₹{formatRupees(inclusivePrice)}</span>
+                  {project.mrp > inclusivePrice && (
                     <>
                       <span className="text-base text-muted-foreground line-through">₹{formatPrice(project.mrp)}</span>
                       <span className="text-sm text-green-500 font-bold bg-green-500/10 px-2 py-0.5 rounded">
@@ -375,7 +377,9 @@ const ProjectDetailPage = () => {
                     </>
                   )}
                 </div>
-                <p className="text-[10px] text-muted-foreground">Price is excluding GST. 18% standard GST is calculated at checkout.</p>
+                <p className="text-[10px] text-muted-foreground">
+                  Inclusive of {project.gstPercentage || 18}% GST (Base: ₹{formatPrice(project.price)}).
+                </p>
                 <div className="flex items-center gap-2 pt-2 text-xs">
                   <span className={`w-2.5 h-2.5 rounded-full ${project.stock > 0 ? 'bg-green-500' : 'bg-red-500'}`} />
                   <span className="font-semibold text-muted-foreground">
@@ -513,7 +517,7 @@ const ProjectDetailPage = () => {
                     <h3 className="text-base font-bold text-foreground mb-3">Project Description</h3>
                     <div
                       className="text-xs sm:text-sm text-muted-foreground leading-relaxed whitespace-pre-wrap"
-                      dangerouslySetInnerHTML={{ __html: project.longDescription || 'No description provided.' }}
+                      dangerouslySetInnerHTML={{ __html: sanitizeHtml(project.longDescription || 'No description provided.') }}
                     />
                   </div>
 
@@ -590,7 +594,7 @@ const ProjectDetailPage = () => {
                     <div className="bg-secondary/15 border border-border/50 rounded-xl p-5 mt-3">
                       <div
                         className="text-xs sm:text-sm text-muted-foreground whitespace-pre-wrap leading-relaxed prose prose-invert max-w-none"
-                        dangerouslySetInnerHTML={{ __html: project.documentation }}
+                        dangerouslySetInnerHTML={{ __html: sanitizeHtml(project.documentation) }}
                       />
                     </div>
                   ) : (

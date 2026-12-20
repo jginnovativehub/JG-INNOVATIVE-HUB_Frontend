@@ -26,3 +26,10 @@ export const is3dPrintingSku = (sku: string) =>
 /** True if this product is the Contact Us pay product (exact SKU) or any IN3D- product for post-payment redirect. */
 export const isContactUs3dProduct = (product: Product) =>
   is3dPrintingSku(product.sku || '');
+
+export const getStockStatus = (stock: number): { label: string; color: string } => {
+  if (stock <= 0) return { label: 'Out of stock', color: 'bg-destructive' };
+  if (stock < 5) return { label: `Low stock (${stock})`, color: 'bg-destructive' };
+  if (stock <= 10) return { label: `Limited stock (${stock})`, color: 'bg-yellow-500' };
+  return { label: `In stock (${stock})`, color: 'bg-green-500' };
+};

@@ -41,7 +41,7 @@ const CheckoutPage = () => {
         description: 'Please log in or sign up to proceed to checkout and place your order.',
         variant: 'destructive',
       });
-      navigate('/login?redirect=/checkout', { replace: true });
+      navigate('/login?redirect=/checkout&from=checkout', { replace: true });
     } else if (!authLoading && user?.role === 'admin') {
       toast({
         title: 'Not Allowed',

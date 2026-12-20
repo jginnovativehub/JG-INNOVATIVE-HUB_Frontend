@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { Mail, Phone, FileText, Share2, Server, CheckCircle } from 'lucide-react';
+import { sanitizeHtml } from '@/utils/sanitize';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import SEO from '@/components/SEO';
@@ -234,13 +235,13 @@ const DevelopedProductDetailPage = () => {
                 
                 <div className="space-y-3">
                   <Button className="w-full h-12 rounded-full text-base font-bold gap-2 shadow-lg shadow-primary/20" asChild>
-                    <a href={`mailto:supportinnovativehub@gmail.com?subject=Inquiry about ${product.name}`}>
+                    <a href={`mailto:support@inovative-hub.com?subject=${encodeURIComponent(`Inquiry about ${product.name}`)}`}>
                       <Mail className="w-5 h-5" />
                       Request a Consultation
                     </a>
                   </Button>
                   <Button variant="outline" className="w-full h-12 rounded-full text-base font-bold gap-2 border-border/60" asChild>
-                    <a href="tel:+917008596498">
+                    <a href="tel:+917008999645">
                       <Phone className="w-5 h-5" />
                       Talk to an Engineer
                     </a>
@@ -260,7 +261,7 @@ const DevelopedProductDetailPage = () => {
               
               <div 
                 className="prose prose-sm sm:prose-base dark:prose-invert prose-p:text-muted-foreground prose-headings:text-foreground prose-a:text-primary hover:prose-a:text-primary/80 prose-strong:text-foreground max-w-none"
-                dangerouslySetInnerHTML={{ __html: product.longDescription }}
+                dangerouslySetInnerHTML={{ __html: sanitizeHtml(product.longDescription) }}
               />
             </div>
           )}

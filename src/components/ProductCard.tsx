@@ -3,8 +3,9 @@ import { ShoppingCart, Heart, Eye, Minus, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Product } from '../utils/products';
-import { formatPrice } from '@/utils/price';
-import { isCustom3dProduct, CONTACT_US_3D_SKU } from '@/utils/productHelpers';
+import { formatPrice, formatRupees, getDiscountPercent, getGstInclusivePrice } from '@/utils/price';
+import { stripHtmlAndEntities } from '@/utils/sanitize';
+import { isCustom3dProduct, CONTACT_US_3D_SKU, getStockStatus } from '@/utils/productHelpers';
 import { useCart } from '../context/CartContext';
 import { useWishlist } from '../context/WishlistContext';
 import QuickViewModal from './QuickViewModal';
@@ -29,19 +30,12 @@ const ProductCard = ({ product }: ProductCardProps) => {
   const { addToWishlist, removeFromWishlist, isInWishlist } = useWishlist();
   const { toast } = useToast();
   
-  const discount = product.mrp > 0 ? Math.round(((product.mrp - product.price) / product.mrp) * 100) : 0;
+  const inclusivePrice = getGstInclusivePrice(product.price, product.gstPercentage);
+  const discount = getDiscountPercent(product.mrp, inclusivePrice);
   const inWishlist = isInWishlist(product._id);
-  const stockStatus = (() => {
-    if (product.stock <= 0) return { label: 'Out of stock', color: 'bg-destructive' };
-    if (product.stock < 5) return { label: `Low stock (${product.stock})`, color: 'bg-destructive' };
-    if (product.stock <= 10) return { label: `Limited stock (${product.stock})`, color: 'bg-yellow-500' };
-    return { label: `In stock (${product.stock})`, color: 'bg-green-500' };
-  })();
+  const stockStatus = getStockStatus(product.stock);
   const isCustom3d = isCustom3dProduct(product);
-  const shortDescriptionPreview = (product.shortDescription ?? '')
-    .replace(/<[^>]*>/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
+  const shortDescriptionPreview = stripHtmlAndEntities(product.shortDescription);
 
   const handleWishlistToggle = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -104,7 +98,7 @@ const ProductCard = ({ product }: ProductCardProps) => {
             description: 'Please log in or sign up to proceed to checkout and place your order.',
             variant: 'destructive',
           });
-          navigate('/login?redirect=/checkout');
+          navigate('/login?redirect=/checkout&from=checkout');
           return;
         }
         navigate('/checkout');
@@ -144,7 +138,7 @@ const ProductCard = ({ product }: ProductCardProps) => {
         description: 'Please log in or sign up to proceed to checkout and place your order.',
         variant: 'destructive',
       });
-      navigate('/login?redirect=/checkout');
+      navigate('/login?redirect=/checkout&from=checkout');
     } else {
       navigate('/checkout');
     }
@@ -235,9 +229,10 @@ const ProductCard = ({ product }: ProductCardProps) => {
           </p>
             
           {/* Price */}
-          <div className="flex items-center gap-1 sm:gap-2 pt-0.5 sm:pt-1">
-            <span className="text-sm sm:text-base font-bold text-primary">₹{formatPrice(product.price)}</span>
-            {product.mrp > product.price && (
+          <div className="flex flex-wrap items-baseline gap-1 sm:gap-2 pt-0.5 sm:pt-1">
+            <span className="text-sm sm:text-base font-bold text-primary">₹{formatRupees(inclusivePrice)}</span>
+            <span className="text-[10px] sm:text-xs text-muted-foreground">Incl. GST</span>
+            {product.mrp > inclusivePrice && (
               <span className="text-[10px] sm:text-sm text-muted-foreground line-through">₹{formatPrice(product.mrp)}</span>
             )}
           </div>
@@ -304,6 +299,30 @@ const ProductCard = ({ product }: ProductCardProps) => {
                 onClick={handleBuyNow}
               >
                 Buy now
+              </Button>
+            </div>
+          ) : product.stock <= 0 ? (
+            <div className="mt-1 sm:mt-2 space-y-2" onClick={(e) => e.stopPropagation()}>
+              <Button
+                size="sm"
+                variant="secondary"
+                className="w-full text-xs sm:text-sm h-8 sm:h-9"
+                disabled
+              >
+                Out of stock
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                className="w-full text-xs sm:text-sm h-8 sm:h-9"
+                asChild
+              >
+                <Link
+                  to={`/contact?subject=${encodeURIComponent(`Restock alert: ${product.name} (${product.sku})`)}`}
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  Notify me
+                </Link>
               </Button>
             </div>
           ) : (

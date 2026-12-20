@@ -194,31 +194,37 @@ const TutorRegisterPage = () => {
 
   if (!isAuthenticated) {
     return (
-      <div className="container mx-auto px-4 py-20 text-center max-w-md min-h-[60vh] flex flex-col justify-center">
-        <ShieldAlert className="w-12 h-12 mx-auto text-warning mb-4" />
-        <h2 className="text-2xl font-bold mb-2">Please Login</h2>
-        <p className="text-muted-foreground mb-6">You must have an account to register as a robotics tutor.</p>
-        <Button onClick={() => navigate('/login?redirect=/tutor-registration')}>Log In</Button>
-      </div>
+      <>
+        <SEO title="Become a Robotics Tutor" description="Sign in to apply as a robotics tutor at Innovative Hub." path="/tutor-registration" noIndex />
+        <div className="container mx-auto px-4 py-20 text-center max-w-md min-h-[60vh] flex flex-col justify-center">
+          <ShieldAlert className="w-12 h-12 mx-auto text-warning mb-4" />
+          <h1 className="text-2xl font-bold mb-2">Please Login</h1>
+          <p className="text-muted-foreground mb-6">You must have an account to register as a robotics tutor.</p>
+          <Button onClick={() => navigate('/login?redirect=/tutor-registration')}>Log In</Button>
+        </div>
+      </>
     );
   }
 
   if (user?.role === 'tutor') {
     return (
-      <div className="container mx-auto px-4 py-20 text-center max-w-md min-h-[60vh] flex flex-col justify-center">
-        <UserCheck className="w-12 h-12 mx-auto text-emerald-500 mb-4" />
-        <h2 className="text-2xl font-bold mb-2">Already Registered</h2>
-        {user.tutorStatus === 'approved' ? (
-          <>
-            <p className="text-muted-foreground mb-6">Your tutor profile is approved! You can now start creating courses and booking sessions.</p>
-            <Button onClick={() => navigate('/tutor-dashboard')}>Go to Tutor Dashboard</Button>
-          </>
-        ) : user.tutorStatus === 'pending' ? (
-          <p className="text-muted-foreground">Your tutor application is currently pending administrator approval. We will review it shortly.</p>
-        ) : (
-          <p className="text-muted-foreground">Your tutor application was rejected or suspended. Please contact support.</p>
-        )}
-      </div>
+      <>
+        <SEO title="Tutor Registration Status" description="Your Innovative Hub tutor registration status." path="/tutor-registration" noIndex />
+        <div className="container mx-auto px-4 py-20 text-center max-w-md min-h-[60vh] flex flex-col justify-center">
+          <UserCheck className="w-12 h-12 mx-auto text-emerald-500 mb-4" />
+          <h1 className="text-2xl font-bold mb-2">Already Registered</h1>
+          {user.tutorStatus === 'approved' ? (
+            <>
+              <p className="text-muted-foreground mb-6">Your tutor profile is approved! You can now start creating courses and booking sessions.</p>
+              <Button onClick={() => navigate('/tutor-dashboard')}>Go to Tutor Dashboard</Button>
+            </>
+          ) : user.tutorStatus === 'pending' ? (
+            <p className="text-muted-foreground">Your tutor application is currently pending administrator approval. We will review it shortly.</p>
+          ) : (
+            <p className="text-muted-foreground">Your tutor application was rejected or suspended. Please contact support.</p>
+          )}
+        </div>
+      </>
     );
   }
 

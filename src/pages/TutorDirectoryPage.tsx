@@ -108,10 +108,15 @@ const TutorDirectoryPage = () => {
               <div className="animate-spin w-8 h-8 border-4 border-primary border-t-transparent rounded-full" />
             </div>
           ) : tutors.length === 0 ? (
-            <div className="text-center py-16 bg-card/35 border border-border/60 rounded-xl max-w-md mx-auto">
-              <AlertCircle className="w-10 h-10 mx-auto text-muted-foreground mb-3" />
-              <h3 className="text-lg font-semibold text-foreground mb-1">No tutors found</h3>
-              <p className="text-sm text-muted-foreground">Try clearing filters or checking back later.</p>
+            <div className="text-center py-16 px-6 bg-card/35 border border-border/60 rounded-xl max-w-lg mx-auto">
+              <AlertCircle className="w-10 h-10 mx-auto text-primary mb-3" />
+              <h2 className="text-xl font-bold text-foreground mb-2">Tutor network launching soon</h2>
+              <p className="text-sm text-muted-foreground mb-6">
+                Verified robotics, IoT, and embedded-systems mentors are currently being onboarded. Want to teach with us?
+              </p>
+              <Button asChild>
+                <Link to="/tutor-registration">Apply to become a tutor</Link>
+              </Button>
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">

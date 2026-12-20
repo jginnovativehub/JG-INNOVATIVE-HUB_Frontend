@@ -348,6 +348,14 @@ const InternshipsPage = () => {
 
       <div className="network-bg min-h-screen py-10 sm:py-16 md:py-20 text-foreground">
         <div className="container mx-auto px-4 max-w-6xl">
+          <div className="text-center max-w-3xl mx-auto mb-10 sm:mb-12">
+            <h1 className="text-3xl sm:text-4xl md:text-5xl font-extrabold text-foreground tracking-tight mb-4">
+              Robotics &amp; IoT Internship Program
+            </h1>
+            <p className="text-sm sm:text-base text-muted-foreground leading-relaxed">
+              Gain hands-on industry experience in embedded firmware, PCB design, IoT architectures, and autonomous robotics at Innovative Hub.
+            </p>
+          </div>
           
           {activeTab === 'details' ? (
             <div className="space-y-12">

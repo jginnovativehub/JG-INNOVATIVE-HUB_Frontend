@@ -4,6 +4,7 @@
 import { getBaseUrl } from '@/lib/seo';
 import { BRAND_LOGO } from '@/constants/media';
 import { buildBreadcrumbListNode } from '@/lib/breadcrumbJsonLd';
+import { stripHtmlAndEntities } from '@/utils/sanitize';
 
 function toAbsoluteUrl(pathOrUrl: string, baseUrl: string): string {
   const u = pathOrUrl.trim();
@@ -12,14 +13,7 @@ function toAbsoluteUrl(pathOrUrl: string, baseUrl: string): string {
   return `${baseUrl}${u.startsWith('/') ? u : `/${u}`}`;
 }
 
-function stripHtml(value: string): string {
-  return value
-    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
-    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
+// stripHtml replaced by shared stripHtmlAndEntities
 
 export interface ProductJsonLdReview {
   authorName?: string;
@@ -111,7 +105,7 @@ export function mapReviewsForProductJsonLd(reviews: ReviewLike[]): Pick<ProductJ
  */
 export function buildProductJsonLdObject(input: ProductJsonLdInput): Record<string, unknown> {
   const baseUrl = getBaseUrl();
-  const desc = stripHtml(input.description).slice(0, 5000);
+  const desc = stripHtmlAndEntities(input.description).slice(0, 5000);
   const rawImages = Array.isArray(input.image) ? input.image : [input.image];
   const images = rawImages.filter(Boolean).map((u) => toAbsoluteUrl(u, baseUrl));
   const primaryImage = images[0] || toAbsoluteUrl(BRAND_LOGO, baseUrl);

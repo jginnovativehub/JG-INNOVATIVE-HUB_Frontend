@@ -9,7 +9,8 @@ import { useWishlist } from '../context/WishlistContext';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '@/hooks/use-toast';
-import { formatPrice } from '@/utils/price';
+import { formatRupees, getGstInclusivePrice } from '@/utils/price';
+import { stripHtmlAndEntities } from '@/utils/sanitize';
 import { PLACEHOLDER_IMAGE } from '@/constants/media';
 import {
   AlertDialog,
@@ -112,10 +113,9 @@ const WishlistPage = () => {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
             {items.map((product) => {
-              const shortDescriptionPreview = product.shortDescription
-                .replace(/<[^>]*>/g, ' ')
-                .replace(/\s+/g, ' ')
-                .trim();
+              const shortDescriptionPreview = stripHtmlAndEntities(product.shortDescription);
+              const inclusivePrice = getGstInclusivePrice(product.price, product.gstPercentage);
+              const outOfStock = (product.stock ?? 0) <= 0;
               return (
               <div key={product._id} className="bg-card border border-border rounded-xl p-3 sm:p-4 flex flex-col">
                 <Link to={`/product/${product._id}`} className="flex gap-3 sm:gap-4 min-w-0">
@@ -131,7 +131,9 @@ const WishlistPage = () => {
                   <div className="flex-1 min-w-0">
                     <p className="font-medium text-foreground text-sm sm:text-base line-clamp-2">{product.name}</p>
                     <p className="text-xs sm:text-sm text-muted-foreground line-clamp-1">{shortDescriptionPreview}</p>
-                    <p className="text-primary font-semibold mt-1 text-sm sm:text-base">₹{formatPrice(product.price)}</p>
+                    <p className="text-primary font-semibold mt-1 text-sm sm:text-base">
+                      ₹{formatRupees(inclusivePrice)} <span className="text-xs font-normal text-muted-foreground">Incl. GST</span>
+                    </p>
                   </div>
                 </Link>
 
@@ -139,10 +141,11 @@ const WishlistPage = () => {
                   <Button
                     type="button"
                     className="flex-1 gap-2 min-h-[48px] touch-manipulation w-full"
+                    disabled={outOfStock}
                     onClick={(e) => handleAddToCart(e, product)}
                   >
                     <ShoppingCart className="w-4 h-4 shrink-0" />
-                    Add to Cart
+                    {outOfStock ? 'Out of Stock' : 'Add to Cart'}
                   </Button>
                   <AlertDialog>
                     <AlertDialogTrigger asChild>

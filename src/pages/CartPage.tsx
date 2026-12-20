@@ -18,6 +18,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { calculateGstBreakdown, formatPrice } from '@/utils/price';
+import { stripHtmlAndEntities } from '@/utils/sanitize';
 import { PLACEHOLDER_IMAGE } from '@/constants/media';
 import { useToast } from '@/hooks/use-toast';
 
@@ -35,7 +36,7 @@ const CartPage = () => {
         description: 'Please log in or sign up to proceed to checkout and place your order.',
         variant: 'destructive',
       });
-      navigate('/login?redirect=/checkout');
+      navigate('/login?redirect=/checkout&from=checkout');
     } else {
       navigate('/checkout');
     }
@@ -59,7 +60,7 @@ const CartPage = () => {
     return items.filter(({ product }) => {
       const name = (product.name || '').toLowerCase();
       const category = (product.category || '').toLowerCase();
-      const desc = (product.shortDescription || '').replace(/<[^>]*>/g, ' ').toLowerCase();
+      const desc = stripHtmlAndEntities(product.shortDescription).toLowerCase();
       return name.includes(q) || category.includes(q) || desc.includes(q);
     });
   }, [items, searchQuery]);
@@ -108,6 +109,7 @@ const CartPage = () => {
                   <p className="text-xs sm:text-sm text-muted-foreground">{product.category}</p>
                   <div className="flex items-center gap-2 mt-1 sm:mt-2">
                     <span className="font-bold text-primary text-sm sm:text-base tabular-nums">₹{formatPrice(product.price)}</span>
+                    <span className="text-[11px] text-muted-foreground">(+18% GST)</span>
                     {product.mrp > product.price && <span className="text-xs sm:text-sm text-muted-foreground line-through tabular-nums">₹{formatPrice(product.mrp)}</span>}
                   </div>
                 </div>

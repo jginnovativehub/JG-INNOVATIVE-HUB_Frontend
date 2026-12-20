@@ -9,8 +9,9 @@ import { Product } from '../utils/products';
 import { useCart } from '../context/CartContext';
 import { useWishlist } from '../context/WishlistContext';
 import { useToast } from '@/hooks/use-toast';
-import { formatPrice } from '@/utils/price';
-import { isCustom3dProduct, CONTACT_US_3D_SKU } from '@/utils/productHelpers';
+import { formatPrice, formatRupees, getDiscountPercent, getGstInclusivePrice } from '@/utils/price';
+import { formatShortDescriptionHtml } from '@/utils/sanitize';
+import { isCustom3dProduct, CONTACT_US_3D_SKU, getStockStatus } from '@/utils/productHelpers';
 import { productsApi } from '../services/api';
 import { PLACEHOLDER_IMAGE } from '@/constants/media';
 
@@ -31,15 +32,11 @@ const QuickViewModal = ({ product, isOpen, onClose }: QuickViewModalProps) => {
   const { addToWishlist, removeFromWishlist, isInWishlist } = useWishlist();
   const { toast } = useToast();
   
-  const discount = product.mrp > 0 ? Math.round(((product.mrp - product.price) / product.mrp) * 100) : 0;
+  const inclusivePrice = getGstInclusivePrice(product.price, product.gstPercentage);
+  const discount = getDiscountPercent(product.mrp, inclusivePrice);
   const inWishlist = isInWishlist(product._id);
   const inCart = isInCart(product._id);
-  const stockStatus = (() => {
-    if (product.stock <= 0) return { label: 'Out of stock', color: 'bg-destructive' };
-    if (product.stock < 5) return { label: `Low stock (${product.stock})`, color: 'bg-destructive' };
-    if (product.stock <= 10) return { label: `Limited stock (${product.stock})`, color: 'bg-yellow-500' };
-    return { label: `In stock (${product.stock})`, color: 'bg-green-500' };
-  })();
+  const stockStatus = getStockStatus(product.stock);
   const isCustom3d = isCustom3dProduct(product);
 
   const nextImage = () => {
@@ -89,7 +86,7 @@ const QuickViewModal = ({ product, isOpen, onClose }: QuickViewModalProps) => {
             description: 'Please sign in to proceed with your order.',
             variant: 'destructive',
           });
-          navigate('/login?redirect=/checkout');
+          navigate('/login?redirect=/checkout&from=checkout');
           return;
         }
         navigate('/checkout');
@@ -137,24 +134,7 @@ const QuickViewModal = ({ product, isOpen, onClose }: QuickViewModalProps) => {
     };
   }, [isOpen, product.images.length, isPaused]);
 
-  const escapeHtml = (value: string) =>
-    value
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;');
-
-  const rawShort = product.shortDescription?.trim() || '';
-  const shortHasHtml = /<\/?[a-z][\s\S]*>/i.test(rawShort);
-  const formattedShortHtml = (() => {
-    if (!rawShort) return '';
-    if (shortHasHtml) return rawShort;
-    return rawShort
-      .split(/\n+/)
-      .map((line) => line.trim())
-      .filter(Boolean)
-      .map((line) => `<p>${escapeHtml(line)}</p>`)
-      .join('');
-  })();
+  const formattedShortHtml = formatShortDescriptionHtml(product.shortDescription);
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
@@ -247,16 +227,18 @@ const QuickViewModal = ({ product, isOpen, onClose }: QuickViewModalProps) => {
             </div>
             
             {/* Price */}
-            <div className="flex items-center gap-3 mb-6">
-              <span className="text-2xl font-bold text-primary">₹{formatPrice(product.price)}</span>
-              {product.mrp > product.price && (
+            <div className="flex items-center gap-3 mb-2">
+              <span className="text-2xl font-bold text-primary">₹{formatRupees(inclusivePrice)}</span>
+              {product.mrp > inclusivePrice && (
                 <>
                   <span className="text-lg text-muted-foreground line-through">₹{formatPrice(product.mrp)}</span>
                   <span className="text-sm text-green-500 font-medium">{discount}% off</span>
                 </>
               )}
             </div>
-            <p className="text-xs text-muted-foreground mb-4">Price (Excluding GST)</p>
+            <p className="text-xs text-muted-foreground mb-4">
+              Inclusive of {product.gstPercentage || 18}% GST (Base: ₹{formatPrice(product.price)})
+            </p>
 
             {/* Stock Status */}
             <div className="flex items-center gap-2 text-xs text-muted-foreground mb-4">
@@ -316,6 +298,25 @@ const QuickViewModal = ({ product, isOpen, onClose }: QuickViewModalProps) => {
                     <Heart className={`w-4 h-4 ${inWishlist ? 'fill-current' : ''}`} />
                   </Button>
                 </div>
+              </div>
+            ) : product.stock <= 0 ? (
+              <div className="flex gap-3 mt-auto">
+                <Button className="flex-1" variant="secondary" asChild>
+                  <Link
+                    to={`/contact?subject=${encodeURIComponent(`Restock alert: ${product.name} (${product.sku})`)}`}
+                    onClick={onClose}
+                  >
+                    Notify me when in stock
+                  </Link>
+                </Button>
+                <Button
+                  variant="outline"
+                  className={`gap-2 ${inWishlist ? 'text-destructive border-destructive' : ''}`}
+                  onClick={handleWishlistToggle}
+                >
+                  <Heart className={`w-4 h-4 ${inWishlist ? 'fill-current' : ''}`} />
+                  {inWishlist ? 'Wishlisted' : 'Wishlist'}
+                </Button>
               </div>
             ) : (
               <div className="flex gap-3 mt-auto">
