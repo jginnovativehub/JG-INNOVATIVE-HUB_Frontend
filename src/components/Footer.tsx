@@ -172,11 +172,10 @@ const Footer = () => {
             <div className="text-xs text-footer-muted/90 space-y-1 mb-5">
               <p><strong className="text-white/90">JG Innovative Hub Pvt. Ltd.</strong></p>
               <p>Near Gothapatana Square, Malipada, Bhubaneswar, Odisha - 751003</p>
-              <p>GSTIN: <span className="font-mono text-white/90">21AAHCJ3878P1ZZ</span></p>
               <p>
                 Email:{' '}
-                <a href="mailto:support@inovative-hub.com" className="text-primary hover:underline">
-                  support@inovative-hub.com
+                <a href="mailto:info@inovative-hub.com" className="text-primary hover:underline">
+                  info@inovative-hub.com
                 </a>
               </p>
               <p>
