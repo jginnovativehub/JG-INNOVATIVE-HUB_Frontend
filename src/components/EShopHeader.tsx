@@ -10,6 +10,7 @@ import { useCategories } from '../hooks/useCategories';
 import CategorySidebar from './CategorySidebar';
 import LogoMark from '@/components/LogoMark';
 import { UserMenuDropdown } from './UserMenuDropdown';
+import { buildLoginRedirectUrl, rememberScrollBeforeLogin } from '@/utils/authRedirect';
 
 interface EShopHeaderProps {
   searchQuery?: string;
@@ -25,6 +26,7 @@ const EShopHeader = ({ searchQuery = '', onSearchChange, hideSearch = false }: E
   const { totalItems: wishlistItems } = useWishlist();
   const { categories } = useCategories();
   const { isAuthenticated, user } = useAuth();
+  const loginUrl = buildLoginRedirectUrl(location);
 
   const isProjectPage = location.pathname.startsWith('/project-kits') || location.pathname.startsWith('/project/') || location.pathname.startsWith('/product-development');
 
@@ -104,7 +106,7 @@ const EShopHeader = ({ searchQuery = '', onSearchChange, hideSearch = false }: E
                   <UserMenuDropdown />
                 </div>
               ) : (
-                <Link to="/login">
+                <Link to={loginUrl} onClick={() => rememberScrollBeforeLogin(location)}>
                   <Button variant="default" size="sm" className="gap-2 rounded-full px-5 hidden md:flex">
                     <LogIn className="w-4 h-4" />
                     Login / Sign Up

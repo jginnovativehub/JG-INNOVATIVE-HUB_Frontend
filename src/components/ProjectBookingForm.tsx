@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { projectBookingApi } from '@/services/api';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -8,37 +8,70 @@ import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/context/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import { Loader2, Rocket } from 'lucide-react';
+import { loadFormDraft, saveFormDraft, clearFormDraft, saveFileDrafts, loadFileDrafts, clearFileDrafts } from '@/utils/formDraft';
+
+const PROJECT_BOOKING_DRAFT_KEY = 'ih_project_booking_draft';
+const PROJECT_BOOKING_DOCS_KEY = 'ih_project_booking_docs';
+const PROJECT_BOOKING_IMGS_KEY = 'ih_project_booking_imgs';
+
+const EMPTY_PROJECT_BOOKING_FORM = {
+  name: '',
+  company: '',
+  email: '',
+  phone: '',
+  productName: '',
+  productCategory: 'IoT',
+  currentStage: 'Idea',
+  estimatedBudget: '',
+  expectedTimeline: '',
+  problemStatement: '',
+  detailedDescription: '',
+  agreedToTerms: false
+};
 
 const ProjectBookingForm = () => {
   const { toast } = useToast();
   const { isAuthenticated } = useAuth();
   const navigate = useNavigate();
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [formData, setFormData] = useState({
-    name: '',
-    company: '',
-    email: '',
-    phone: '',
-    productName: '',
-    productCategory: 'IoT',
-    currentStage: 'Idea',
-    estimatedBudget: '',
-    expectedTimeline: '',
-    problemStatement: '',
-    detailedDescription: '',
-    agreedToTerms: false
-  });
+  const [formData, setFormData] = useState(() =>
+    loadFormDraft(PROJECT_BOOKING_DRAFT_KEY, EMPTY_PROJECT_BOOKING_FORM)
+  );
   const [documents, setDocuments] = useState<File[]>([]);
   const [images, setImages] = useState<File[]>([]);
+
+  useEffect(() => {
+    saveFormDraft(PROJECT_BOOKING_DRAFT_KEY, formData);
+  }, [formData]);
+
+  useEffect(() => {
+    let cancelled = false;
+    Promise.all([loadFileDrafts(PROJECT_BOOKING_DOCS_KEY), loadFileDrafts(PROJECT_BOOKING_IMGS_KEY)])
+      .then(([docs, imgs]) => {
+        if (cancelled) return;
+        if (docs.length > 0) setDocuments((prev) => (prev.length > 0 ? prev : docs));
+        if (imgs.length > 0) setImages((prev) => (prev.length > 0 ? prev : imgs));
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, []);
 
   const handleFormSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!isAuthenticated) {
+      saveFormDraft(PROJECT_BOOKING_DRAFT_KEY, formData);
+      const [docsSaved, imgsSaved] = await Promise.all([
+        saveFileDrafts(PROJECT_BOOKING_DOCS_KEY, documents),
+        saveFileDrafts(PROJECT_BOOKING_IMGS_KEY, images),
+      ]);
       toast({
         title: 'Login Required',
-        description: 'Please login to submit a project request.',
+        description:
+          docsSaved && imgsSaved
+            ? 'Please login to submit your project request. Your form details are saved.'
+            : 'Please login to submit your project request. Your form details are saved (large attachments over 1.5 MB will need to be re-selected).',
       });
-      return navigate('/login?redirect=' + encodeURIComponent(window.location.pathname + window.location.search + window.location.hash));
+      return navigate(`/login?redirect=${encodeURIComponent('/product-development#project-booking')}`);
     }
 
     if (!formData.agreedToTerms) {
@@ -82,12 +115,10 @@ ${formData.detailedDescription}
       const res = await projectBookingApi.submit(submitData);
       if (res.success) {
         toast({ title: 'Success', description: 'Project requested successfully! Please check your spam/junk folder for the confirmation email.' });
-        setFormData({
-          name: '', company: '', email: '', phone: '', productName: '',
-          productCategory: 'IoT', currentStage: 'Idea', estimatedBudget: '',
-          expectedTimeline: '', problemStatement: '', detailedDescription: '',
-          agreedToTerms: false
-        });
+        clearFormDraft(PROJECT_BOOKING_DRAFT_KEY);
+        clearFileDrafts(PROJECT_BOOKING_DOCS_KEY);
+        clearFileDrafts(PROJECT_BOOKING_IMGS_KEY);
+        setFormData(EMPTY_PROJECT_BOOKING_FORM);
         setDocuments([]);
         setImages([]);
       } else {
@@ -195,10 +226,16 @@ ${formData.detailedDescription}
                 <div className="space-y-2">
                   <Label htmlFor="pb-docs">Upload Documents (Optional)</Label>
                   <Input id="pb-docs" type="file" multiple accept=".pdf,.doc,.docx,.txt" onChange={(e) => setDocuments(Array.from(e.target.files || []))} className="bg-background/60 border-border/60 file:mr-4 file:py-1 file:px-4 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-primary/10 file:text-primary hover:file:bg-primary/20" />
+                  {documents.length > 0 && (
+                    <p className="text-xs text-muted-foreground truncate">Attached: {documents.map((f) => f.name).join(', ')}</p>
+                  )}
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="pb-imgs">Upload Images (Optional)</Label>
                   <Input id="pb-imgs" type="file" multiple accept="image/*" onChange={(e) => setImages(Array.from(e.target.files || []))} className="bg-background/60 border-border/60 file:mr-4 file:py-1 file:px-4 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-primary/10 file:text-primary hover:file:bg-primary/20" />
+                  {images.length > 0 && (
+                    <p className="text-xs text-muted-foreground truncate">Attached: {images.map((f) => f.name).join(', ')}</p>
+                  )}
                 </div>
               </div>
 

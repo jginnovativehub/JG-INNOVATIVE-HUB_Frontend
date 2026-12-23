@@ -5,11 +5,13 @@ import { Button } from '@/components/ui/button';
 import LogoMark from '@/components/LogoMark';
 import { useAuth } from '../context/AuthContext';
 import { UserMenuDropdown } from './UserMenuDropdown';
+import { buildLoginRedirectUrl, rememberScrollBeforeLogin } from '@/utils/authRedirect';
 
 const Header = () => {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const location = useLocation();
   const { isAuthenticated, user } = useAuth();
+  const loginUrl = buildLoginRedirectUrl(location);
 
   const navLinks = [
     { name: 'Home', path: '/' },
@@ -62,7 +64,7 @@ const Header = () => {
             {isAuthenticated ? (
               <UserMenuDropdown />
             ) : (
-              <Link to="/login">
+              <Link to={loginUrl} onClick={() => rememberScrollBeforeLogin(location)}>
                 <Button variant="outline" size="sm" className="gap-2 rounded-full px-5 border-white/20 hover:bg-white/10 text-white bg-transparent">
                   <LogIn className="w-4 h-4" />
                   Login / Sign Up
@@ -119,8 +121,11 @@ const Header = () => {
                 </Link>
               ) : (
                 <Link
-                  to="/login"
-                  onClick={closeMobileMenu}
+                  to={loginUrl}
+                  onClick={() => {
+                    rememberScrollBeforeLogin(location);
+                    closeMobileMenu();
+                  }}
                   className="flex items-center gap-2 px-4 py-3.5 min-h-[44px] text-base font-medium text-gray-300 hover:bg-white/10 hover:text-white rounded-lg touch-manipulation"
                 >
                   <LogIn className="w-4 h-4" />

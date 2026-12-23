@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Link, useSearchParams, useNavigate } from 'react-router-dom';
+import { Link, useSearchParams, useNavigate, useLocation } from 'react-router-dom';
+import { API_BASE_URL, developedProductsApi, DevelopedProduct, productDevContentApi, ProductDevContentItem, fetchWithAuth } from '../services/api';
+import { loadFormDraft, saveFormDraft, clearFormDraft, saveFileDrafts, loadFileDrafts, clearFileDrafts } from '@/utils/formDraft';
 import {
   ShieldCheck, Wrench, LayoutGrid, ArrowRight, Mail, Phone, Cpu, CircuitBoard,
   Settings, Zap, CheckCircle2, ChevronRight, FileCode, Factory, Clock, Users, WrenchIcon,
@@ -19,13 +21,6 @@ import { buildBreadcrumbListNode } from '@/lib/breadcrumbJsonLd';
 import Layout from '../components/Layout';
 import ProjectBookingForm from '../components/ProjectBookingForm';
 import ScrollReveal from '@/components/ScrollReveal';
-import {
-  developedProductsApi,
-  DevelopedProduct,
-  productDevContentApi,
-  ProductDevContentItem,
-  fetchWithAuth,
-} from '../services/api';
 import { useAuth } from '../context/AuthContext';
 
 // Map icon strings from DB to actual Lucide components
@@ -68,8 +63,24 @@ const categories = [
   { label: 'STEM Education', value: 'education' },
 ];
 
+const CONSULTATION_DRAFT_KEY = 'ih_proddev_consultation_draft';
+const CONSULTATION_DOCS_KEY = 'ih_proddev_consultation_docs';
+const CONSULTATION_IMGS_KEY = 'ih_proddev_consultation_imgs';
+
+const EMPTY_CONSULTATION_FORM = {
+  name: '',
+  company: '',
+  email: '',
+  phone: '',
+  productName: '',
+  detailedDescription: '',
+  comments: '',
+  agreedToTerms: false,
+};
+
 const ProductDevelopmentPage = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const { toast } = useToast();
   const { isAuthenticated } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -86,30 +97,52 @@ const ProductDevelopmentPage = () => {
   const [services, setServices] = useState<ProductDevContentItem[]>([]);
   const [faqs, setFaqs] = useState<ProductDevContentItem[]>([]);
 
-  // Form State
-  const [formData, setFormData] = useState({
-    name: '',
-    company: '',
-    email: '',
-    phone: '',
-    productName: '',
-    detailedDescription: '',
-    comments: '',
-    agreedToTerms: false,
-  });
+  // Form State (autosaved so details remain filled across login redirect)
+  const [formData, setFormData] = useState(() =>
+    loadFormDraft(CONSULTATION_DRAFT_KEY, EMPTY_CONSULTATION_FORM)
+  );
   const [documents, setDocuments] = useState<File[]>([]);
   const [images, setImages] = useState<File[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEffect(() => {
+    saveFormDraft(CONSULTATION_DRAFT_KEY, formData);
+  }, [formData]);
+
+  useEffect(() => {
+    let cancelled = false;
+    Promise.all([loadFileDrafts(CONSULTATION_DOCS_KEY), loadFileDrafts(CONSULTATION_IMGS_KEY)])
+      .then(([docs, imgs]) => {
+        if (cancelled) return;
+        if (docs.length > 0) setDocuments((prev) => (prev.length > 0 ? prev : docs));
+        if (imgs.length > 0) setImages((prev) => (prev.length > 0 ? prev : imgs));
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, []);
 
   useEffect(() => setSearchTerm(searchParam), [searchParam]);
   useEffect(() => setSelectedCategory(categoryParam), [categoryParam]);
 
   useEffect(() => {
-    window.scrollTo(0, 0);
-  }, []);
+    const hashId = location.hash?.replace(/^#/, '');
+    if (!hashId) return;
+    const scrollToSection = () => {
+      const target = document.getElementById(hashId);
+      if (target) {
+        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    };
+    const timer = window.setTimeout(scrollToSection, isLoading ? 120 : 60);
+    return () => window.clearTimeout(timer);
+  }, [location.hash, isLoading, processSteps.length, services.length]);
 
   useEffect(() => {
     const trimmed = searchTerm.trim();
+    const curSearch = searchParams.get('search') || '';
+    const curCategory = searchParams.get('category') || '';
+    if (trimmed === curSearch && selectedCategory === curCategory) return;
+
     setSearchParams(
       (prev) => {
         const next = new URLSearchParams(prev);
@@ -121,7 +154,7 @@ const ProductDevelopmentPage = () => {
       },
       { replace: true }
     );
-  }, [searchTerm, selectedCategory, setSearchParams]);
+  }, [searchTerm, selectedCategory, searchParams, setSearchParams]);
 
   useEffect(() => {
     const loadContent = async () => {
@@ -180,11 +213,19 @@ const ProductDevelopmentPage = () => {
     e.preventDefault();
 
     if (!isAuthenticated) {
+      saveFormDraft(CONSULTATION_DRAFT_KEY, formData);
+      const [docsSaved, imgsSaved] = await Promise.all([
+        saveFileDrafts(CONSULTATION_DOCS_KEY, documents),
+        saveFileDrafts(CONSULTATION_IMGS_KEY, images),
+      ]);
       toast({
         title: 'Login Required',
-        description: 'Please login to book a consultation slot.',
+        description:
+          docsSaved && imgsSaved
+            ? 'Please login to book a consultation slot. Your form details are saved.'
+            : 'Please login to book a consultation slot. Your form details are saved (large attachments over 1.5 MB will need to be re-selected).',
       });
-      return navigate('/login?redirect=/product-development');
+      return navigate(`/login?redirect=${encodeURIComponent('/product-development#consultation')}`);
     }
 
     if (!formData.name || !formData.email || !formData.phone || !formData.productName || !formData.detailedDescription || !formData.agreedToTerms) {
@@ -237,16 +278,8 @@ ${formData.comments}`;
             documents.forEach((doc) => payload.append('files', doc));
             images.forEach((img) => payload.append('files', img));
 
-            const token = localStorage.getItem('authToken') || localStorage.getItem('adminToken');
-            const configuredApiUrl = typeof import.meta.env.VITE_API_URL === 'string' ? import.meta.env.VITE_API_URL.trim() : '';
-            const API_URL = import.meta.env.DEV
-              ? ''
-              : (configuredApiUrl && !/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?(?:\/|$)/i.test(configuredApiUrl)
-                ? configuredApiUrl
-                : 'https://jg-innovative-hub-backend.onrender.com');
-            const BASE_URL = API_URL.endsWith('/') ? API_URL.slice(0, -1) : API_URL;
-
-            const res = await fetch(`${BASE_URL}/api/contact/consultation/submit`, {
+            const token = localStorage.getItem('authToken');
+            const res = await fetch(`${API_BASE_URL}/api/contact/consultation/submit`, {
               method: 'POST',
               headers: { ...(token && { Authorization: `Bearer ${token}` }) },
               body: payload,
@@ -257,16 +290,10 @@ ${formData.comments}`;
               title: 'Consultation Booked!',
               description: 'Payment successful. Our team will contact you shortly. Please check your spam/junk folder for confirmation.',
             });
-            setFormData({
-              name: '',
-              company: '',
-              email: '',
-              phone: '',
-              productName: '',
-              detailedDescription: '',
-              comments: '',
-              agreedToTerms: false,
-            });
+            clearFormDraft(CONSULTATION_DRAFT_KEY);
+            clearFileDrafts(CONSULTATION_DOCS_KEY);
+            clearFileDrafts(CONSULTATION_IMGS_KEY);
+            setFormData(EMPTY_CONSULTATION_FORM);
             setDocuments([]);
             setImages([]);
           } catch (err: unknown) {
@@ -754,10 +781,16 @@ ${formData.comments}`;
                     <div className="space-y-2">
                       <Label htmlFor="cons-docs">Upload Documents (Optional)</Label>
                       <Input id="cons-docs" type="file" multiple accept=".pdf,.doc,.docx,.txt" onChange={(e) => setDocuments(Array.from(e.target.files || []))} className="bg-background/60 border-border/60 file:mr-4 file:py-1 file:px-4 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-primary/10 file:text-primary hover:file:bg-primary/20" />
+                      {documents.length > 0 && (
+                        <p className="text-xs text-muted-foreground truncate">Attached: {documents.map((f) => f.name).join(', ')}</p>
+                      )}
                     </div>
                     <div className="space-y-2">
                       <Label htmlFor="cons-imgs">Upload Images (Optional)</Label>
                       <Input id="cons-imgs" type="file" multiple accept="image/*" onChange={(e) => setImages(Array.from(e.target.files || []))} className="bg-background/60 border-border/60 file:mr-4 file:py-1 file:px-4 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-primary/10 file:text-primary hover:file:bg-primary/20" />
+                      {images.length > 0 && (
+                        <p className="text-xs text-muted-foreground truncate">Attached: {images.map((f) => f.name).join(', ')}</p>
+                      )}
                     </div>
                   </div>
 

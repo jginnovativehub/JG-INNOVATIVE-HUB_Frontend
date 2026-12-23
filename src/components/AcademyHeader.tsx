@@ -1,12 +1,15 @@
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { User, LogIn, ArrowRight, LayoutDashboard, Clock } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '../context/AuthContext';
 import LogoMark from '@/components/LogoMark';
 import { UserMenuDropdown } from './UserMenuDropdown';
+import { buildLoginRedirectUrl, rememberScrollBeforeLogin } from '@/utils/authRedirect';
 
 const AcademyHeader = () => {
   const { user, isAuthenticated } = useAuth();
+  const location = useLocation();
+  const loginUrl = buildLoginRedirectUrl(location);
 
   // Render Tutor action button dynamically
   const renderTutorButton = () => {
@@ -69,7 +72,7 @@ const AcademyHeader = () => {
             {isAuthenticated ? (
               <UserMenuDropdown />
             ) : (
-              <Link to="/login" className="shrink-0">
+              <Link to={loginUrl} onClick={() => rememberScrollBeforeLogin(location)} className="shrink-0">
                 <Button variant="default" size="sm" className="gap-1.5 rounded-full px-2.5 sm:px-4 text-xs sm:text-sm bg-primary hover:bg-primary/90 text-white font-medium whitespace-nowrap">
                   <LogIn className="w-3.5 h-3.5 shrink-0" />
                   <span className="sm:hidden">Sign In</span>
